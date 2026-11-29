@@ -1,0 +1,2 @@
+Main-Class: bankflow.App
+Class-Path: lib/mysql-connector-j.jar lib/mysql-connector-java.jar

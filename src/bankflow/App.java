@@ -1,6 +1,8 @@
 package bankflow;
 
 import bankflow.data.FileTaskRepository;
+import bankflow.data.MySqlTaskRepository;
+import bankflow.data.StorageConfig;
 import bankflow.model.TeamMember;
 import bankflow.ui.LoginDialog;
 import bankflow.ui.MainFrame;
@@ -29,8 +31,28 @@ public class App {
         login(ctx, rescheduled);
     }
 
-    /** Opens the local data file (MySQL is added in week 7). */
+    /** Uses MySQL when bankflow.properties asks for it, otherwise a local file. */
     private static AppContext openStorage() {
+        StorageConfig cfg;
+        try {
+            cfg = StorageConfig.load();
+        } catch (RuntimeException ex) {
+            JOptionPane.showMessageDialog(null, ex.getMessage(), "BankFlow", JOptionPane.ERROR_MESSAGE);
+            cfg = null;
+        }
+        while (cfg != null && cfg.mysql) {
+            try {
+                return new AppContext(new MySqlTaskRepository(cfg));
+            } catch (RuntimeException ex) {
+                Object[] options = {"Retry", "Use a local file instead", "Quit"};
+                int c = JOptionPane.showOptionDialog(null,
+                        "BankFlow could not connect to MySQL (" + cfg.describe() + ").\n\n" + ex.getMessage()
+                                + "\n\nCheck that the server is running and bankflow.properties is correct.",
+                        "Database connection", JOptionPane.DEFAULT_OPTION, JOptionPane.ERROR_MESSAGE, null, options, options[0]);
+                if (c == 1) break;
+                if (c != 0) System.exit(0);
+            }
+        }
         Path file = System.getProperty("bankflow.data") != null ? Paths.get(System.getProperty("bankflow.data")) : FileTaskRepository.defaultFile();
         try {
             return new AppContext(new FileTaskRepository(file));

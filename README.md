@@ -1,30 +1,99 @@
-# BankFlow
+# BankFlow (desktop application)
 
-This is an intentionally incomplete starter-stage scaffold based on the original BankFlow package and file structure.
+Task management for banking teams. Java 17+, Swing, **no external libraries**, data stored in one local file.
 
-## Included
-- Original package layout and Java filenames.
-- A basic `Database` data container.
-- `TaskRepository` storage interface.
-- `FileTaskRepository` using Java object serialization.
-- `AppContext` and a runnable `App.main()` that loads and saves the database.
+## Database setup (MySQL)
 
-## Not implemented yet
-The model, service, and Swing UI classes are placeholders with TODO comments. The database's default status initialization is also intentionally incomplete because the full `Status` model has not been implemented.
+BankFlow stores everything in a MySQL database (13 tables, foreign keys, see `database/schema.sql` and `docs/er_diagram.png`).
 
-## Compile and run
-From the project folder:
+1. Install **MySQL Server 8** (or MariaDB 10.x) and start it.
+2. Create a database and a user (once). Open MySQL Workbench or the `mysql` client as root and run `database/setup_user.sql`
+   (change the password in it).
+3. Download the **MySQL Connector/J** jar (https://dev.mysql.com/downloads/connector/j/ , "Platform Independent") and copy it into the `lib` folder.
+4. Edit `bankflow.properties`: set `db.user` and `db.password` to what you chose in step 2.
+5. Start BankFlow. On the first start it creates the tables itself and fills them with demo data.
 
-The application stores its data in `~/.bankflow/bankflow.dat`.
+If the database cannot be reached, BankFlow shows the problem and offers "Retry" or "Use a local file instead" (`storage=file` in the
+properties file does the same permanently). Several people can use the same database at the same time: changes are written
+row by row, ids come from the database, and **F5** loads what the others changed.
 
+## Run
+
+    ./run.sh                          (Windows: double-click run.bat)
+
+or `java -cp "bankflow.jar:lib/*" bankflow.App` (Windows: `bankflow.jar;lib/*`). Needs Java 17+.
+Build from source (needs a JDK 17+): `./build.sh` (Windows: `build.bat`).
+
+**IntelliJ:** open the folder as a project from existing sources, add `lib/mysql-connector-j-*.jar` under
+File > Project Structure > Libraries > + > Java, then run `src/bankflow/App.java` (the working directory must be the project folder,
+which is the default, so that `bankflow.properties` is found).
+
+## Demo accounts
+
+| Username | Password   | Role           |
+|----------|------------|----------------|
+| admin    | admin123   | Administrator  |
+| nino     | nino123    | Team Member    |
+| luka     | luka123    | Team Member    |
+| giorgi   | giorgi123  | Team Member    |
+
+"Request account..." on the login screen creates an inactive account; the administrator approves it in **Team**.
+
+## What it does (analysis -> implementation)
+
+| Analysis                                   | Where in the app |
+|--------------------------------------------|------------------|
+| FR-01 login / register (admin approval)    | Login dialog, Team screen |
+| FR-02..11 Backlog, tasks, subtasks, notes  | Backlog screen, task dialog (Details / Subtasks / Notes tabs) |
+| FR-12, 13 statuses (+custom), change status| Drag cards on the Kanban board, right-click menu, Types & Statuses screen |
+| FR-14, 15 recurring tasks, own occurrences | Task dialog "Repeat"; every occurrence has its own status |
+| FR-16, 17 auto-reschedule + priority bump  | `SchedulerService`: runs at start-up for every missed day and when midnight passes; Tools > "Run end-of-day..." (admin) to demonstrate |
+| FR-18 Daily Kanban Board                   | Kanban Board screen |
+| FR-19, 20 Calendar day/week/month, drag    | Calendar screen; drag a task to another day |
+| FR-21 search and filter                    | Filter bar (search, my tasks, assignee, project, priority, type) |
+| FR-22..25 roles, projects, members, types  | Administration section (admin only) |
+| FR-26 history log                          | History tab of every task (the scheduler appears as "System Scheduler") |
+
+## Look and feel
+
+Custom flat theme on top of the JDK's Nimbus look and feel (still no libraries): dark sidebar with vector icons,
+rounded cards with soft shadows, priority and status pills, avatar stacks, stat cards, slim scroll bars,
+flat drop-downs, a split-screen login window. All drawing is done in code (`Theme`, `Widgets`), so there are no image files.
+
+## Desktop-specific behaviour
+
+Menu bar with mnemonics and keyboard shortcuts (Ctrl/Cmd+N, 1-6, F, T, Left/Right, F5, F1 lists them all),
+sidebar navigation, drag and drop, right-click context menus, double-click to open, Enter/Delete in tables,
+sortable columns, tooltips, status bar, remembered window size/position, native look and feel,
+MySQL storage (or a local file when no server is available), end-of-day timer.
+
+## Code structure (matches the class diagram)
+
+    bankflow.model    User > TeamMember > Administrator, Task > OneTimeTask / RecurringTask,
+                      Project, TaskType, Status, Subtask, Note, HistoryEntry, RecurrenceRule, Occurrence, Priority, Frequency, TaskRequest
+    bankflow.data     TaskRepository (interface), FileTaskRepository, Database, PasswordUtil
+    bankflow.service  TaskController, TaskFilter, SchedulerService, AuthService, AdminController
+    bankflow.ui       MainFrame, Backlog/Kanban/Calendar panels, TaskDialog, admin panels, LoginDialog
+
+Differences from the class diagram: the operations drawn on TeamMember/Administrator live in `TaskController` and
+`AdminController` (controller pattern, so the model stays free of database code); `Task.reschedule(from, to)` takes the
+occurrence date; `RecurringTask.generate(day, initial)` creates the incomplete occurrence of one day.
+
+## Tests
+
+    java -cp "bankflow.jar:lib/*" bankflow.MySqlTest my-test.properties     (needs an EMPTY test database; same keys as bankflow.properties)
+
+21 checks against a real MySQL server: schema creation, load/save of every entity, two clients working at once, unique ids, reload, cascade delete.
+
+Business rules without a database:
+
+    ./build.sh && java -cp out bankflow.SelfTest
+
+27 console checks of the business rules (escalation, recurring occurrences, catch-up, permissions, filters, login, persistence).
 
 ## Progress
 | Week | Content |
 |------|---------|
 | 1-5 | Starter scaffold, domain model and PBKDF2 authentication, file storage, `TaskController`/`TaskFilter`, theme, login and main window, **Backlog** with task form, search and filters, **Daily Kanban board** (drag and drop), **Calendar** (day/week/month, drag to reschedule), `SchedulerService` (end-of-day rescheduling, priority +1) |
 | 6 | Administration: `AdminController`, **Projects**, **Team**, **Types & Statuses** |
-
-Demo accounts: admin/admin123 (Administrator), nino/nino123, luka/luka123, giorgi/giorgi123 (Team Members).
-Delete `~/.bankflow/bankflow.dat` when you start a new week so the demo data is recreated.
-
-Run: open the project in IntelliJ and run `src/bankflow/App.java` (Java 17+).
+| 7 | **MySQL** database, self-tests, build/run scripts, final README |

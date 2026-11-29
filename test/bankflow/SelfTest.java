@@ -1,0 +1,121 @@
+package bankflow;
+
+import bankflow.data.*;
+import bankflow.model.*;
+import bankflow.service.*;
+import java.nio.file.*;
+import java.time.LocalDate;
+import java.util.List;
+
+/** Console tests of the business rules (no test framework needed). Run: see README. */
+public class SelfTest {
+    static int failures = 0;
+
+    static void check(String name, boolean ok) {
+        System.out.println((ok ? "PASS  " : "FAIL  ") + name);
+        if (!ok) failures++;
+    }
+
+    static TaskRequest req(String title, Priority p, LocalDate date, RecurrenceRule rule, Database db) {
+        TaskRequest r = new TaskRequest();
+        r.setTitle(title); r.setType(db.getTaskTypes().get(0)); r.setPriority(p);
+        r.setDates(new java.util.ArrayList<>(List.of(date))); r.setRule(rule);
+        return r;
+    }
+
+    public static void main(String[] args) throws Exception {
+        Path dir = Files.createTempDirectory("bankflow-test");
+        FileTaskRepository repo = new FileTaskRepository(dir.resolve("t.dat"));
+        Database db = repo.getDatabase();
+        TaskController tc = new TaskController(repo);
+        SchedulerService sched = new SchedulerService(repo, tc);
+        Administrator admin = (Administrator) db.findUser("admin");
+        TeamMember nino = (TeamMember) db.findUser("nino");
+        TeamMember luka = (TeamMember) db.findUser("luka");
+        LocalDate today = LocalDate.now();
+
+        // --- priority escalation
+        check("Low -> Medium", Priority.LOW.next() == Priority.MEDIUM);
+        check("Medium -> High", Priority.MEDIUM.next() == Priority.HIGH);
+        check("High stays High", Priority.HIGH.next() == Priority.HIGH);
+
+        // --- end of day rule for non-recurring tasks
+        Task low = tc.createTask(req("low", Priority.LOW, today, null, db), admin);
+        Task high = tc.createTask(req("high", Priority.HIGH, today, null, db), admin);
+        Task done = tc.createTask(req("done", Priority.LOW, today, null, db), admin);
+        tc.changeStatus(done, today, db.completed(), admin);
+        int before = db.getTasks().size();
+        int moved = sched.runEndOfDay(today);
+        check("unfinished tasks are rescheduled to the next day", low.occursOn(today.plusDays(1)) && !low.occursOn(today));
+        check("priority raised by one level", low.getPriority() == Priority.MEDIUM);
+        check("High stays High but is rescheduled", high.getPriority() == Priority.HIGH && high.occursOn(today.plusDays(1)));
+        check("completed task is untouched", done.occursOn(today) && done.getPriority() == Priority.LOW);
+        check("task count unchanged", db.getTasks().size() == before);
+        check("history records the automatic change", tc.historyOf(low).stream().anyMatch(h -> h.getUser() == null));
+
+        // --- recurring tasks keep one status per occurrence
+        RecurringTask daily = (RecurringTask) tc.createTask(req("daily", Priority.MEDIUM, today, new RecurrenceRule(Frequency.DAILY, 1), db), admin);
+        sched.runEndOfDay(today);
+        check("missed occurrence stays incomplete", daily.getStatusOn(today, db.todo()).equals(db.todo()));
+        check("recurring task is not moved or escalated", daily.occursOn(today) && daily.occursOn(today.plusDays(1)) && daily.getPriority() == Priority.MEDIUM);
+        tc.changeStatus(daily, today.plusDays(1), db.completed(), admin);
+        check("completing one occurrence does not affect another",
+                daily.getStatusOn(today.plusDays(1), db.todo()).equals(db.completed()) && daily.getStatusOn(today.plusDays(2), db.todo()).equals(db.todo()));
+
+        // --- weekly / monthly rules
+        RecurrenceRule weekly = new RecurrenceRule(Frequency.WEEKLY, 1);
+        check("weekly rule", weekly.matches(today, today.plusDays(14)) && !weekly.matches(today, today.plusDays(3)));
+        RecurrenceRule monthly = new RecurrenceRule(Frequency.MONTHLY, 1);
+        check("monthly rule clamps to end of month", monthly.matches(LocalDate.of(2026, 1, 31), LocalDate.of(2026, 2, 28)));
+
+        // --- calendar rescheduling of one occurrence vs the series
+        RecurringTask series = (RecurringTask) tc.createTask(req("series", Priority.LOW, today, new RecurrenceRule(Frequency.DAILY, 1), db), admin);
+        tc.reschedule(series, today.plusDays(2), today.plusDays(10), true, admin);
+        check("occurrence-only move skips the old day", !series.occursOn(today.plusDays(2)) && series.occursOn(today.plusDays(10)) && series.occursOn(today.plusDays(3)));
+        tc.reschedule(series, today, today.plusDays(1), false, admin);
+        check("series move shifts the start", series.getStart().equals(today.plusDays(1)) && !series.occursOn(today));
+
+        // --- catch-up after the app was closed for several days
+        Task old = tc.createTask(req("old", Priority.LOW, today.minusDays(3), null, db), admin);
+        db.setLastProcessedDay(today.minusDays(4));
+        int n = sched.catchUp(today);
+        check("catch-up escalates once per missed day", old.getPriority() == Priority.HIGH && old.occursOn(today));
+        check("catch-up is idempotent", sched.catchUp(today) == 0 && old.occursOn(today));
+
+        // --- permissions
+        Task lukas = tc.createTask(req("lukas", Priority.LOW, today, null, db), luka);
+        boolean denied = false;
+        try { tc.changeStatus(lukas, today, db.completed(), nino); } catch (SecurityException e) { denied = true; }
+        check("member cannot change someone else's task", denied);
+        tc.changeStatus(lukas, today, db.inProgress(), admin);
+        check("administrator can manage every task", lukas.getStatus().equals(db.inProgress()));
+
+        // --- validation
+        boolean invalid = false;
+        TaskRequest bad = req("", Priority.LOW, today, null, db);
+        try { tc.createTask(bad, admin); } catch (IllegalArgumentException e) { invalid = true; }
+        check("empty title is rejected", invalid);
+
+        // --- filter
+        TaskFilter f = new TaskFilter();
+        f.setPriority(Priority.HIGH);
+        check("priority filter", tc.search(f).stream().allMatch(t -> t.getPriority() == Priority.HIGH));
+        f = new TaskFilter(); f.setKeyword("kyc"); f.setCurrentUser(nino); f.setOnlyMine(true);
+        check("keyword + my tasks filter", tc.search(f).stream().allMatch(t -> t.getAssignees().contains(nino)) && !tc.search(f).isEmpty());
+
+        // --- authentication and persistence
+        AuthService auth = new AuthService(repo);
+        check("login ok", auth.login("admin", "admin123") != null);
+        check("login wrong password", auth.login("admin", "nope") == null);
+        TeamMember pending = auth.register("New Person", "newp", "n@x.y", "secret1");
+        check("new account is inactive until approved", auth.login("newp", "secret1") == null);
+        new AdminController(repo).setActive(pending, true, admin);
+        check("approved account can log in", auth.login("newp", "secret1") != null);
+        FileTaskRepository reloaded = new FileTaskRepository(dir.resolve("t.dat"));
+        check("data survives a restart", reloaded.getDatabase().getTasks().size() == db.getTasks().size()
+                && reloaded.getDatabase().findUser("newp") != null);
+
+        System.out.println(failures == 0 ? "\nALL TESTS PASSED" : "\n" + failures + " TEST(S) FAILED");
+        System.exit(failures == 0 ? 0 : 1);
+    }
+}

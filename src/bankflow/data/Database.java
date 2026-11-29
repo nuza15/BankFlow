@@ -19,7 +19,18 @@ public class Database implements Serializable {
     private int nextId = 1;
     private LocalDate lastProcessedDay;
 
-    public int nextId() { return nextId++; }
+    private transient java.util.function.IntSupplier idSource;
+
+    /** Lets a storage backend (MySQL) hand out ids, so several clients never clash. */
+    public void setIdSource(java.util.function.IntSupplier source) { this.idSource = source; }
+
+    public int nextId() { return idSource != null ? idSource.getAsInt() : nextId++; }
+
+    /** Empties everything (used before reloading from storage). */
+    public void clearAll() {
+        users.clear(); projects.clear(); taskTypes.clear(); statuses.clear(); tasks.clear(); history.clear();
+        lastProcessedDay = null;
+    }
 
     public List<User> getUsers() { return users; }
     public List<Project> getProjects() { return projects; }
