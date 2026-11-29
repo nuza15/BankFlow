@@ -1,5 +1,3 @@
 package bankflow.ui;
 
-public interface Refreshable {
-    void refresh();
-}
+public interface Refreshable { void refresh(); }

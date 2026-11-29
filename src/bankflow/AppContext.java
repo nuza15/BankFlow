@@ -1,16 +1,51 @@
 package bankflow;
 
-import bankflow.data.TaskRepository;
 import bankflow.data.Database;
+import bankflow.data.TaskRepository;
+import bankflow.model.TeamMember;
+import bankflow.service.*;
+import java.awt.Window;
 
-/** Shares the repository and database with the rest of the application. */
+/** Shared services and the logged-in user, passed to every screen. */
 public class AppContext {
     private final TaskRepository repository;
+    private final TaskController tasks;
+    private final SchedulerService scheduler;
+    private final AuthService auth;
+    private TeamMember user;
+    private Runnable refreshAll = () -> { };
+    private Window frame;
 
     public AppContext(TaskRepository repository) {
         this.repository = repository;
+        this.tasks = new TaskController(repository);
+        this.scheduler = new SchedulerService(repository, tasks);
+        this.auth = new AuthService(repository);
     }
 
-    public Database database() { return repository.getDatabase(); }
+    public TaskRepository repository() { return repository; }
+    public Database db() { return repository.getDatabase(); }
+    public Database database() { return db(); }
     public void save() { repository.flush(); }
+    public TaskController tasks() { return tasks; }
+    public SchedulerService scheduler() { return scheduler; }
+    public AuthService auth() { return auth; }
+    public TeamMember user() { return user; }
+    public void setUser(TeamMember user) { this.user = user; }
+    /**
+     * Reloads all data from storage (changes by other users) and re-binds the logged-in user.
+     * Returns false if the user's account no longer exists or was deactivated.
+     */
+    public boolean reloadFromStorage() {
+        repository.reload();
+        if (user == null) return true;
+        var fresh = repository.getDatabase().findUser(user.getUsername());
+        if (fresh instanceof TeamMember m && m.isActive()) { user = m; return true; }
+        return false;
+    }
+
+    public Window frame() { return frame; }
+    public void setFrame(Window frame) { this.frame = frame; }
+    public void setRefreshAll(Runnable r) { this.refreshAll = r; }
+    public void refreshAll() { refreshAll.run(); }
 }
