@@ -46,6 +46,11 @@ public class MainFrame extends JFrame {
         CalendarPanel calendar = new CalendarPanel(ctx, filterBar);
         center.add(backlog, BACKLOG); center.add(kanban, KANBAN); center.add(calendar, CALENDAR);
         panels.add(backlog); panels.add(kanban); panels.add(calendar);
+        if (ctx.user().isAdmin()) {
+            ProjectsPanel pp = new ProjectsPanel(ctx); TeamPanel tp = new TeamPanel(ctx); SettingsPanel sp = new SettingsPanel(ctx);
+            center.add(pp, PROJECTS); center.add(tp, TEAM); center.add(sp, SETTINGS);
+            panels.add(pp); panels.add(tp); panels.add(sp);
+        }
         filterBar.setOnChange(this::refreshViews);
         ctx.setRefreshAll(this::refreshAll);
 
@@ -72,7 +77,7 @@ public class MainFrame extends JFrame {
     private JPanel buildSidebar() {
         java.util.Map<String, String> icons = java.util.Map.of(BACKLOG, "backlog", KANBAN, "kanban", CALENDAR, "calendar",
                 PROJECTS, "projects", TEAM, "team", SETTINGS, "settings");
-        List<String> admin = List.of();
+        List<String> admin = ctx.user().isAdmin() ? List.of(PROJECTS, TEAM, SETTINGS) : List.of();
         return new Sidebar(ctx, List.of(BACKLOG, KANBAN, CALENDAR), admin, icons, navButtons, this::showCard, this::logout);
     }
 
@@ -102,6 +107,12 @@ public class MainFrame extends JFrame {
         view.add(item(BACKLOG, KeyStroke.getKeyStroke(KeyEvent.VK_1, mask), () -> showCard(BACKLOG)));
         view.add(item(KANBAN, KeyStroke.getKeyStroke(KeyEvent.VK_2, mask), () -> showCard(KANBAN)));
         view.add(item(CALENDAR, KeyStroke.getKeyStroke(KeyEvent.VK_3, mask), () -> showCard(CALENDAR)));
+        if (ctx.user().isAdmin()) {
+            view.addSeparator();
+            view.add(item(PROJECTS, KeyStroke.getKeyStroke(KeyEvent.VK_4, mask), () -> showCard(PROJECTS)));
+            view.add(item(TEAM, KeyStroke.getKeyStroke(KeyEvent.VK_5, mask), () -> showCard(TEAM)));
+            view.add(item(SETTINGS, KeyStroke.getKeyStroke(KeyEvent.VK_6, mask), () -> showCard(SETTINGS)));
+        }
         view.addSeparator();
         view.add(item("Find / Search", KeyStroke.getKeyStroke(KeyEvent.VK_F, mask), () -> { if (filterBar.isVisible()) filterBar.focusSearch(); }));
         view.add(item("Reload data", KeyStroke.getKeyStroke(KeyEvent.VK_F5, 0), this::reloadData));

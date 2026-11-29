@@ -10,6 +10,7 @@ import java.awt.Window;
 public class AppContext {
     private final TaskRepository repository;
     private final TaskController tasks;
+    private final AdminController admin;
     private final SchedulerService scheduler;
     private final AuthService auth;
     private TeamMember user;
@@ -19,6 +20,7 @@ public class AppContext {
     public AppContext(TaskRepository repository) {
         this.repository = repository;
         this.tasks = new TaskController(repository);
+        this.admin = new AdminController(repository);
         this.scheduler = new SchedulerService(repository, tasks);
         this.auth = new AuthService(repository);
     }
@@ -28,6 +30,7 @@ public class AppContext {
     public Database database() { return db(); }
     public void save() { repository.flush(); }
     public TaskController tasks() { return tasks; }
+    public AdminController admin() { return admin; }
     public SchedulerService scheduler() { return scheduler; }
     public AuthService auth() { return auth; }
     public TeamMember user() { return user; }

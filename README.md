@@ -22,6 +22,7 @@ The application stores its data in `~/.bankflow/bankflow.dat`.
 | Week | Content |
 |------|---------|
 | 1-5 | Starter scaffold, domain model and PBKDF2 authentication, file storage, `TaskController`/`TaskFilter`, theme, login and main window, **Backlog** with task form, search and filters, **Daily Kanban board** (drag and drop), **Calendar** (day/week/month, drag to reschedule), `SchedulerService` (end-of-day rescheduling, priority +1) |
+| 6 | Administration: `AdminController`, **Projects**, **Team**, **Types & Statuses** |
 
 Demo accounts: admin/admin123 (Administrator), nino/nino123, luka/luka123, giorgi/giorgi123 (Team Members).
 Delete `~/.bankflow/bankflow.dat` when you start a new week so the demo data is recreated.
