@@ -18,10 +18,11 @@ import javax.swing.*;
  */
 public class MainFrame extends JFrame {
     private static final String BACKLOG = "Backlog", KANBAN = "Kanban Board", CALENDAR = "Calendar",
-            PROJECTS = "Projects", TEAM = "Team", SETTINGS = "Types & Statuses";
+            PROJECTS = "Projects", TEAM = "Team", SETTINGS = "Types & Statuses", DASHBOARD = "Dashboard";
 
     private final AppContext ctx;
     private final Runnable onLogout;
+    private final java.util.function.Consumer<String> onRebuild;
     private final CardLayout cards = new CardLayout();
     private final JPanel center = new JPanel(cards);
     private final FilterBar filterBar;
@@ -29,23 +30,29 @@ public class MainFrame extends JFrame {
     private final Map<String, AbstractButton> navButtons = new LinkedHashMap<>();
     private final JLabel statusLeft = new JLabel();
     private final JLabel statusRight = new JLabel();
-    private String current = KANBAN;
+    private String current = DASHBOARD;
     private LocalDate lastSeenDay = LocalDate.now();
     private final Preferences prefs = Preferences.userNodeForPackage(MainFrame.class);
 
-    public MainFrame(AppContext ctx, Runnable onLogout) {
+    public MainFrame(AppContext ctx, Runnable onLogout) { this(ctx, onLogout, null, DASHBOARD); }
+
+    /** onRebuild is called with the current screen name when the theme changes, so the window can be rebuilt in the new colours. */
+    public MainFrame(AppContext ctx, Runnable onLogout, java.util.function.Consumer<String> onRebuild, String startCard) {
         super("BankFlow");
         this.ctx = ctx;
         this.onLogout = onLogout;
+        this.onRebuild = onRebuild;
         ctx.setFrame(this);
+        ctx.setToaster(m -> Toast.show(this, m, Toast.Kind.SUCCESS));
         setIconImage(UiUtil.appIcon());
 
         filterBar = new FilterBar(ctx);
+        DashboardPanel dashboard = new DashboardPanel(ctx, this::showCard);
         BacklogPanel backlog = new BacklogPanel(ctx, filterBar);
         KanbanPanel kanban = new KanbanPanel(ctx, filterBar);
         CalendarPanel calendar = new CalendarPanel(ctx, filterBar);
-        center.add(backlog, BACKLOG); center.add(kanban, KANBAN); center.add(calendar, CALENDAR);
-        panels.add(backlog); panels.add(kanban); panels.add(calendar);
+        center.add(dashboard, DASHBOARD); center.add(backlog, BACKLOG); center.add(kanban, KANBAN); center.add(calendar, CALENDAR);
+        panels.add(dashboard); panels.add(backlog); panels.add(kanban); panels.add(calendar);
         if (ctx.user().isAdmin()) {
             ProjectsPanel pp = new ProjectsPanel(ctx); TeamPanel tp = new TeamPanel(ctx); SettingsPanel sp = new SettingsPanel(ctx);
             center.add(pp, PROJECTS); center.add(tp, TEAM); center.add(sp, SETTINGS);
@@ -67,23 +74,26 @@ public class MainFrame extends JFrame {
         setDefaultCloseOperation(DO_NOTHING_ON_CLOSE);
         addWindowListener(new WindowAdapter() { @Override public void windowClosing(WindowEvent e) { exit(); } });
         restoreBounds();
-        showCard(KANBAN);
+        showCard(startCard == null ? DASHBOARD : startCard);
         updateStatusBar("Ready.");
+        getRootPane().getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke(KeyEvent.VK_K, Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx()), "palette");
+        getRootPane().getActionMap().put("palette", new AbstractAction() { public void actionPerformed(ActionEvent e) { openPalette(); } });
 
         new Timer(30_000, e -> checkNewDay()).start();
     }
 
     // ------------------------------------------------------------------ construction
     private JPanel buildSidebar() {
-        java.util.Map<String, String> icons = java.util.Map.of(BACKLOG, "backlog", KANBAN, "kanban", CALENDAR, "calendar",
+        java.util.Map<String, String> icons = java.util.Map.of(DASHBOARD, "dashboard", BACKLOG, "backlog", KANBAN, "kanban", CALENDAR, "calendar",
                 PROJECTS, "projects", TEAM, "team", SETTINGS, "settings");
         List<String> admin = ctx.user().isAdmin() ? List.of(PROJECTS, TEAM, SETTINGS) : List.of();
-        return new Sidebar(ctx, List.of(BACKLOG, KANBAN, CALENDAR), admin, icons, navButtons, this::showCard, this::logout);
+        return new Sidebar(ctx, List.of(DASHBOARD, BACKLOG, KANBAN, CALENDAR), admin, icons, navButtons, this::showCard, this::logout,
+                this::openPalette, this::toggleTheme);
     }
 
     private JPanel buildStatusBar() {
         JPanel bar = new JPanel(new BorderLayout());
-        bar.setBackground(Color.WHITE);
+        bar.setBackground(Theme.CARD);
         statusLeft.setForeground(Theme.MUTED); statusRight.setForeground(Theme.MUTED);
         statusLeft.setFont(Theme.font(Font.PLAIN, 12f)); statusRight.setFont(Theme.font(Font.PLAIN, 12f));
         bar.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, Theme.BORDER), BorderFactory.createEmptyBorder(6, 14, 6, 14)));
@@ -104,6 +114,7 @@ public class MainFrame extends JFrame {
         bar.add(file);
 
         JMenu view = new JMenu("View"); view.setMnemonic('V');
+        view.add(item(DASHBOARD, KeyStroke.getKeyStroke(KeyEvent.VK_0, mask), () -> showCard(DASHBOARD)));
         view.add(item(BACKLOG, KeyStroke.getKeyStroke(KeyEvent.VK_1, mask), () -> showCard(BACKLOG)));
         view.add(item(KANBAN, KeyStroke.getKeyStroke(KeyEvent.VK_2, mask), () -> showCard(KANBAN)));
         view.add(item(CALENDAR, KeyStroke.getKeyStroke(KeyEvent.VK_3, mask), () -> showCard(CALENDAR)));
@@ -115,6 +126,8 @@ public class MainFrame extends JFrame {
         }
         view.addSeparator();
         view.add(item("Find / Search", KeyStroke.getKeyStroke(KeyEvent.VK_F, mask), () -> { if (filterBar.isVisible()) filterBar.focusSearch(); }));
+        view.add(item("Command palette...", KeyStroke.getKeyStroke(KeyEvent.VK_K, mask), this::openPalette));
+        view.add(item(Theme.isDark() ? "Switch to light theme" : "Switch to dark theme", KeyStroke.getKeyStroke(KeyEvent.VK_D, mask | InputEvent.SHIFT_DOWN_MASK), this::toggleTheme));
         view.add(item("Reload data", KeyStroke.getKeyStroke(KeyEvent.VK_F5, 0), this::reloadData));
         bar.add(view);
 
@@ -162,7 +175,10 @@ public class MainFrame extends JFrame {
     private String lastMessage = "";
 
     private void updateStatusBar(String message) {
-        if (message != null) lastMessage = message;
+        if (message != null) {
+            lastMessage = message;
+            if (!message.equals("Ready.")) Toast.show(this, message, Toast.Kind.INFO);
+        }
         statusLeft.setText(lastMessage);
         LocalDate last = ctx.db().getLastProcessedDay();
         statusRight.setText(ctx.user().getFullName() + " (" + ctx.user().getRole() + ")   |   Today: " + LocalDate.now().format(UiUtil.DATE)
@@ -207,10 +223,39 @@ public class MainFrame extends JFrame {
         updateStatusBar(n + " task(s) rescheduled to tomorrow with a higher priority.");
     }
 
+    // ------------------------------------------------------------------ palette and theme
+    private void toggleTheme() {
+        Theme.setDark(!Theme.isDark());
+        if (onRebuild == null) return;
+        saveBounds();
+        dispose();
+        onRebuild.accept(current);
+    }
+
+    private void openPalette() {
+        List<CommandPalette.Command> cmds = new ArrayList<>();
+        cmds.add(new CommandPalette.Command("New task", "Ctrl+N", "Action", () -> TaskActions.open(ctx, null, LocalDate.now())));
+        cmds.add(new CommandPalette.Command("Go to Dashboard", "Overview", "Go to", () -> showCard(DASHBOARD)));
+        cmds.add(new CommandPalette.Command("Go to Backlog", "All tasks", "Go to", () -> showCard(BACKLOG)));
+        cmds.add(new CommandPalette.Command("Go to Kanban Board", "Today's board", "Go to", () -> showCard(KANBAN)));
+        cmds.add(new CommandPalette.Command("Go to Calendar", "Day, week, month", "Go to", () -> showCard(CALENDAR)));
+        if (ctx.user().isAdmin()) {
+            cmds.add(new CommandPalette.Command("Go to Projects", "Admin", "Go to", () -> showCard(PROJECTS)));
+            cmds.add(new CommandPalette.Command("Go to Team", "Admin", "Go to", () -> showCard(TEAM)));
+            cmds.add(new CommandPalette.Command("Go to Types & Statuses", "Admin", "Go to", () -> showCard(SETTINGS)));
+            cmds.add(new CommandPalette.Command("Run end-of-day rescheduling", "Admin", "Action", this::runEndOfDayNow));
+        }
+        cmds.add(new CommandPalette.Command(Theme.isDark() ? "Switch to light theme" : "Switch to dark theme", "Ctrl+Shift+D", "Action", this::toggleTheme));
+        cmds.add(new CommandPalette.Command("Reload data", "F5", "Action", this::reloadData));
+        cmds.add(new CommandPalette.Command("Keyboard shortcuts", "F1", "Help", this::showShortcuts));
+        cmds.add(new CommandPalette.Command("Log out", "", "Action", this::logout));
+        CommandPalette.show(this, ctx, cmds);
+    }
+
     private void showShortcuts() {
         String mod = System.getProperty("os.name").toLowerCase().contains("mac") ? "Cmd" : "Ctrl";
         JOptionPane.showMessageDialog(this,
-                mod + "+N  New task\n" + mod + "+1 / 2 / 3  Backlog / Kanban / Calendar\n" + mod + "+4 / 5 / 6  Projects / Team / Types (admin)\n"
+                mod + "+N  New task     " + mod + "+K  Command palette     " + mod + "+Shift+D  Dark / light theme\n" + mod + "+0 / 1 / 2 / 3  Dashboard / Backlog / Kanban / Calendar\n" + mod + "+4 / 5 / 6  Projects / Team / Types (admin)\n"
                         + mod + "+F  Search     F5  Reload data from the database\n" + mod + "+Left / Right  Previous / next day (Kanban) or period (Calendar)\n"
                         + mod + "+T  Today     Enter / Delete in the Backlog  Edit / delete the selected task\n"
                         + "Drag a card to another column to change its status; drag a task in the Calendar to reschedule it.\n"

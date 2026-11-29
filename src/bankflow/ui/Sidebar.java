@@ -2,37 +2,42 @@ package bankflow.ui;
 
 import bankflow.AppContext;
 import java.awt.*;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 import javax.swing.*;
 
-/** Dark navigation sidebar: brand, workspace and administration links, current user, log out. */
+/** Dark navigation sidebar: brand, quick-search pill, workspace and administration links, theme switch, current user. */
 public class Sidebar extends JPanel {
     public Sidebar(AppContext ctx, List<String> workspace, List<String> admin, Map<String, String> icons,
-                   Map<String, AbstractButton> navButtons, Consumer<String> onNav, Runnable onLogout) {
+                   Map<String, AbstractButton> navButtons, Consumer<String> onNav, Runnable onLogout,
+                   Runnable onPalette, Runnable onTheme) {
         setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
         setBorder(BorderFactory.createEmptyBorder(20, 14, 16, 14));
-        setPreferredSize(new Dimension(222, 10));
+        setPreferredSize(new Dimension(230, 10));
 
         JPanel brand = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
         brand.setOpaque(false);
         brand.setAlignmentX(Component.LEFT_ALIGNMENT);
         brand.setMaximumSize(new Dimension(Integer.MAX_VALUE, 46));
-        JLabel logo = new JLabel(new ImageIcon(UiUtil.appIcon().getScaledInstance(36, 36, Image.SCALE_SMOOTH)));
+        JLabel logo = new JLabel(new ImageIcon(UiUtil.logo(72).getScaledInstance(38, 38, Image.SCALE_SMOOTH)));
         JPanel names = new JPanel();
         names.setOpaque(false);
         names.setLayout(new BoxLayout(names, BoxLayout.Y_AXIS));
         JLabel name = new JLabel("BankFlow");
         name.setForeground(Color.WHITE);
         name.setFont(Theme.font(Font.BOLD, 18f));
-        JLabel tag = new JLabel("Task management");
+        JLabel tag = new JLabel("Banking task desk");
         tag.setForeground(new Color(0x8FA0B8));
         tag.setFont(Theme.font(Font.PLAIN, 11f));
         names.add(name); names.add(tag);
         brand.add(logo); brand.add(names);
         add(brand);
-        add(Box.createVerticalStrut(26));
+        add(Box.createVerticalStrut(18));
+        add(searchPill(onPalette));
+        add(Box.createVerticalStrut(22));
 
         ButtonGroup g = new ButtonGroup();
         add(sectionLabel("WORKSPACE"));
@@ -62,18 +67,91 @@ public class Sidebar extends JPanel {
         user.add(who, BorderLayout.CENTER);
         add(user);
         add(Box.createVerticalStrut(10));
+
+        JPanel foot = new JPanel(new GridLayout(1, 2, 6, 0));
+        foot.setOpaque(false);
+        foot.setAlignmentX(Component.LEFT_ALIGNMENT);
+        foot.setMaximumSize(new Dimension(Integer.MAX_VALUE, 34));
+        foot.add(themeButton(onTheme));
         Widgets.AppButton out = new Widgets.AppButton("Log out").kind(Widgets.Kind.SIDEBAR);
-        out.setAlignmentX(Component.LEFT_ALIGNMENT);
-        out.setMaximumSize(new Dimension(Integer.MAX_VALUE, 34));
         out.addActionListener(e -> onLogout.run());
-        add(out);
+        foot.add(out);
+        add(foot);
     }
 
     @Override protected void paintComponent(Graphics g) {
         Graphics2D g2 = (Graphics2D) g.create();
+        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         g2.setPaint(new GradientPaint(0, 0, Theme.NAVY, 0, getHeight(), Theme.NAVY_DARK));
         g2.fillRect(0, 0, getWidth(), getHeight());
+        // soft teal glow in the lower corner
+        g2.setPaint(new RadialGradientPaint(new Point(0, getHeight()), 260f, new float[]{0f, 1f},
+                new Color[]{new Color(Theme.ACCENT2.getRed(), Theme.ACCENT2.getGreen(), Theme.ACCENT2.getBlue(), 55), new Color(0, 0, 0, 0)}));
+        g2.fillRect(0, 0, getWidth(), getHeight());
         g2.dispose();
+    }
+
+    private JComponent searchPill(Runnable onPalette) {
+        JComponent pill = new JComponent() {
+            boolean hover;
+            { addMouseListener(new MouseAdapter() {
+                @Override public void mouseEntered(MouseEvent e) { hover = true; repaint(); }
+                @Override public void mouseExited(MouseEvent e) { hover = false; repaint(); }
+                @Override public void mouseClicked(MouseEvent e) { onPalette.run(); }
+            }); setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR)); }
+            @Override protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+                g2.setColor(new Color(255, 255, 255, hover ? 30 : 18));
+                g2.fillRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 12, 12);
+                g2.setColor(new Color(255, 255, 255, 28));
+                g2.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 12, 12);
+                Widgets.Icons.paint(g2, "search", 12, 11, 16, new Color(0xA9B7CC));
+                g2.setColor(new Color(0xA9B7CC));
+                g2.setFont(Theme.font(Font.PLAIN, 12.5f));
+                g2.drawString("Search or jump to...", 36, getHeight() / 2 + 5);
+                String k = (System.getProperty("os.name").toLowerCase().contains("mac") ? "⌘" : "Ctrl") + " K";
+                g2.setFont(Theme.font(Font.BOLD, 10.5f));
+                FontMetrics fm = g2.getFontMetrics();
+                int kw = fm.stringWidth(k) + 12;
+                g2.setColor(new Color(255, 255, 255, 30));
+                g2.fillRoundRect(getWidth() - kw - 8, getHeight() / 2 - 10, kw, 20, 8, 8);
+                g2.setColor(new Color(0xC9D4E4));
+                g2.drawString(k, getWidth() - kw - 2, getHeight() / 2 + 4);
+                g2.dispose();
+            }
+        };
+        pill.setAlignmentX(Component.LEFT_ALIGNMENT);
+        pill.setMaximumSize(new Dimension(Integer.MAX_VALUE, 40));
+        pill.setPreferredSize(new Dimension(190, 40));
+        pill.setToolTipText("Command palette");
+        return pill;
+    }
+
+    private JComponent themeButton(Runnable onTheme) {
+        JComponent b = new JComponent() {
+            boolean hover;
+            { addMouseListener(new MouseAdapter() {
+                @Override public void mouseEntered(MouseEvent e) { hover = true; repaint(); }
+                @Override public void mouseExited(MouseEvent e) { hover = false; repaint(); }
+                @Override public void mouseClicked(MouseEvent e) { onTheme.run(); }
+            }); setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR)); }
+            @Override protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+                if (hover) { g2.setColor(new Color(255, 255, 255, 25)); g2.fillRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 10, 10); }
+                Color c = new Color(0xC5D0E0);
+                Widgets.Icons.paint(g2, Theme.isDark() ? "sun" : "moon", 8, (getHeight() - 18) / 2, 18, c);
+                g2.setColor(c);
+                g2.setFont(Theme.font(Font.BOLD, 12.5f));
+                g2.drawString(Theme.isDark() ? "Light" : "Dark", 32, getHeight() / 2 + 5);
+                g2.dispose();
+            }
+        };
+        b.setToolTipText(Theme.isDark() ? "Switch to the light theme" : "Switch to the dark theme");
+        return b;
     }
 
     private JLabel sectionLabel(String text) {

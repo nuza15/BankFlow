@@ -55,7 +55,7 @@ public class SettingsPanel extends JPanel implements Refreshable {
             @Override public Component getListCellRendererComponent(JList<?> l, Object v, int i, boolean sel, boolean foc) {
                 JLabel c = (JLabel) super.getListCellRendererComponent(l, v, i, sel, false);
                 c.setBorder(new EmptyBorder(0, 10, 0, 10));
-                c.setBackground(sel ? Theme.ACCENT_SOFT : Color.WHITE);
+                c.setBackground(sel ? Theme.ACCENT_SOFT : Theme.CARD);
                 c.setForeground(Theme.TEXT);
                 if (v instanceof Status s && s.isDefaultStatus()) c.setText(s.getName() + "   (fixed)");
                 return c;

@@ -24,6 +24,7 @@ public final class TaskActions {
             }
             ctx.tasks().changeStatus(t, day, s, ctx.user());
             ctx.refreshAll();
+            ctx.toast("\u201C" + t.getTitle() + "\u201D moved to " + s.getName());
         } catch (RuntimeException ex) {
             UiUtil.showError(parent, ex);
             ctx.refreshAll();

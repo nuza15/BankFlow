@@ -67,11 +67,17 @@ public class App {
         TeamMember user = LoginDialog.show(ctx);
         if (user == null) System.exit(0);
         ctx.setUser(user);
-        MainFrame frame = new MainFrame(ctx, () -> login(ctx, 0));
-        frame.setVisible(true);
+        MainFrame frame = openMain(ctx, "Dashboard");
         if (rescheduled > 0)
             JOptionPane.showMessageDialog(frame, rescheduled + " unfinished task(s) from earlier days were moved forward and their priority was raised.",
                     "End-of-day rescheduling", JOptionPane.INFORMATION_MESSAGE);
+    }
+
+    /** Opens the main window; also used to rebuild it after the theme was switched. */
+    private static MainFrame openMain(AppContext ctx, String startCard) {
+        MainFrame frame = new MainFrame(ctx, () -> login(ctx, 0), card -> openMain(ctx, card), startCard);
+        frame.setVisible(true);
+        return frame;
     }
 
 }

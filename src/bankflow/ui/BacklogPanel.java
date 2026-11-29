@@ -70,6 +70,8 @@ public class BacklogPanel extends JPanel implements Refreshable {
         table.getColumnModel().getColumn(6).setMinWidth(110);
         table.getColumnModel().getColumn(7).setPreferredWidth(120);
         table.getColumnModel().getColumn(3).setMinWidth(90);
+        table.getColumnModel().getColumn(8).setPreferredWidth(110);
+        table.getColumnModel().getColumn(8).setMinWidth(100);
         table.getColumnModel().getColumn(3).setCellRenderer((t, v, sel, foc, r, c) -> pillCell(sel, r, v instanceof Priority p ? Widgets.Pill.priority(p) : null));
         table.getColumnModel().getColumn(7).setCellRenderer((t, v, sel, foc, r, c) -> {
             String name = String.valueOf(v);
@@ -81,7 +83,7 @@ public class BacklogPanel extends JPanel implements Refreshable {
                 super.getTableCellRendererComponent(t, v instanceof LocalDate d ? d.format(UiUtil.DATE) : "", sel, false, r, c);
                 setBorder(new EmptyBorder(0, 12, 0, 12));
                 setForeground(v instanceof LocalDate d && d.isBefore(LocalDate.now()) ? Theme.DANGER : Theme.TEXT);
-                setBackground(sel ? Theme.ACCENT_SOFT : (r % 2 == 1 ? new Color(0xFAFBFD) : Color.WHITE));
+                setBackground(Theme.rowBackground(sel, r));
                 return this;
             }
         });
@@ -116,7 +118,7 @@ public class BacklogPanel extends JPanel implements Refreshable {
 
     private Component pillCell(boolean sel, int row, JComponent pill) {
         JPanel p = new JPanel(new FlowLayout(FlowLayout.LEFT, 12, 0));
-        p.setBackground(sel ? Theme.ACCENT_SOFT : (row % 2 == 1 ? new Color(0xFAFBFD) : Color.WHITE));
+        p.setBackground(Theme.rowBackground(sel, row));
         p.setOpaque(true);
         if (pill != null) {
             JPanel inner = new JPanel(new GridBagLayout());

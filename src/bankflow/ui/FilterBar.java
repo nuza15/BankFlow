@@ -24,7 +24,7 @@ public class FilterBar extends JPanel {
     public FilterBar(AppContext ctx) {
         this.ctx = ctx;
         setLayout(new FlowLayout(FlowLayout.LEFT, 8, 10));
-        setBackground(Color.WHITE);
+        setBackground(Theme.CARD);
         setBorder(new MatteBorder(0, 0, 1, 0, Theme.BORDER));
         search.setToolTipText("Search in title, description, project, type and assignees");
         add(search); add(mine);

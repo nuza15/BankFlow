@@ -116,7 +116,7 @@ public class CalendarPanel extends JPanel implements Refreshable {
             super(text, SwingConstants.CENTER);
             this.today = today;
             setFont(Theme.font(today ? Font.BOLD : Font.PLAIN, 12.5f));
-            setForeground(today ? Color.WHITE : dim ? new Color(0xA0A7B4) : Theme.TEXT);
+            setForeground(today ? Theme.ON_ACCENT : dim ? Theme.FAINT : Theme.TEXT);
             setBorder(new EmptyBorder(3, 8, 3, 8));
             setOpaque(false);
         }
@@ -163,7 +163,7 @@ public class CalendarPanel extends JPanel implements Refreshable {
             shadow(false).arc(12);
             boolean today = date.equals(LocalDate.now());
             boolean other = mode == Mode.MONTH && date.getMonth() != anchor.getMonth();
-            Color bg = today ? new Color(0xF3F8FF) : other ? new Color(0xF7F8FA) : Color.WHITE;
+            Color bg = today ? Theme.ACCENT_SOFT : other ? Theme.COLUMN : Theme.CARD;
             fill(bg).line(today ? Theme.ACCENT : Theme.BORDER);
             setBorder(new EmptyBorder(2, 2, 2, 2));
 

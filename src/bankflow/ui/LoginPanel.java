@@ -31,57 +31,121 @@ public class LoginPanel extends JPanel {
         JPanel p = new JPanel() {
             @Override protected void paintComponent(Graphics g) {
                 Graphics2D g2 = (Graphics2D) g.create();
-                g2.setPaint(new GradientPaint(0, 0, new Color(0x1E3A66), getWidth(), getHeight(), Theme.NAVY_DARK));
-                g2.fillRect(0, 0, getWidth(), getHeight());
                 g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                g2.setColor(new Color(255, 255, 255, 10));
-                g2.fillOval(-80, getHeight() - 200, 300, 300);
-                g2.fillOval(getWidth() - 120, -90, 220, 220);
+                int w = getWidth(), h = getHeight();
+                g2.setPaint(new GradientPaint(0, 0, Theme.NAVY, w, h, new Color(0x0C6B63)));
+                g2.fillRect(0, 0, w, h);
+                g2.setColor(new Color(255, 255, 255, 9));
+                g2.fillOval(w - 200, -110, 340, 340);
+                // rising bars with a growth line and a gold coin along the bottom
+                int base = h - 28, x0 = 34;
+                int[] bars = {24, 38, 32, 54, 46, 72, 64, 88};
+                int bw = (w - 2 * x0 - 7 * 10) / 8;
+                java.awt.geom.Path2D.Float line = new java.awt.geom.Path2D.Float();
+                for (int i = 0; i < bars.length; i++) {
+                    int bx = x0 + i * (bw + 10), by = base - bars[i];
+                    g2.setPaint(new GradientPaint(0, by, new Color(255, 255, 255, 62), 0, base, new Color(255, 255, 255, 8)));
+                    g2.fillRoundRect(bx, by, bw, bars[i], 8, 8);
+                    if (i == 0) line.moveTo(bx + bw / 2f, by - 18); else line.lineTo(bx + bw / 2f, by - 18);
+                }
+                g2.setColor(new Color(Theme.GOLD.getRed(), Theme.GOLD.getGreen(), Theme.GOLD.getBlue(), 190));
+                g2.setStroke(new BasicStroke(2.2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                g2.draw(line);
+                int lx = x0 + 7 * (bw + 10) + bw / 2, ly = base - bars[7] - 18;
+                g2.setColor(Theme.GOLD);
+                g2.fillOval(lx - 9, ly - 9, 18, 18);
+                g2.setColor(new Color(255, 255, 255, 150));
+                g2.setStroke(new BasicStroke(1.6f));
+                g2.drawArc(lx - 5, ly - 5, 10, 10, 40, 200);
                 g2.dispose();
             }
         };
         p.setLayout(new BoxLayout(p, BoxLayout.Y_AXIS));
-        p.setBorder(new EmptyBorder(40, 36, 30, 30));
-        p.setPreferredSize(new Dimension(330, 10));
+        p.setBorder(new EmptyBorder(38, 36, 30, 32));
+        p.setPreferredSize(new Dimension(380, 10));
 
-        JLabel logo = new JLabel(new ImageIcon(UiUtil.appIcon().getScaledInstance(56, 56, Image.SCALE_SMOOTH)));
-        logo.setAlignmentX(Component.LEFT_ALIGNMENT);
-        p.add(logo);
-        p.add(Box.createVerticalStrut(18));
+        JPanel brand = new JPanel(new FlowLayout(FlowLayout.LEFT, 12, 0));
+        brand.setOpaque(false);
+        brand.setAlignmentX(Component.LEFT_ALIGNMENT);
+        brand.setMaximumSize(new Dimension(Integer.MAX_VALUE, 52));
+        brand.add(new JLabel(new ImageIcon(UiUtil.logo(96).getScaledInstance(48, 48, Image.SCALE_SMOOTH))));
         JLabel name = new JLabel("BankFlow");
-        name.setFont(Theme.font(Font.BOLD, 30f));
+        name.setFont(Theme.font(Font.BOLD, 26f));
         name.setForeground(Color.WHITE);
-        name.setAlignmentX(Component.LEFT_ALIGNMENT);
-        p.add(name);
-        JLabel tag = new JLabel("<html><div style='width:215px'>Plan, assign and deliver the daily work of your banking team.</div></html>");
-        tag.setFont(Theme.font(Font.PLAIN, 14f));
-        tag.setForeground(new Color(0xB8C6DB));
-        tag.setAlignmentX(Component.LEFT_ALIGNMENT);
-        p.add(Box.createVerticalStrut(8));
-        p.add(tag);
+        brand.add(name);
+        p.add(brand);
         p.add(Box.createVerticalStrut(34));
-        for (String f : new String[]{"Kanban board and calendar for every team", "Overdue work is rescheduled automatically", "Every change is recorded for audit"}) {
-            JLabel l = new JLabel("<html><div style='width:215px'><font color='#F2B544'>\u25CF</font>&nbsp;&nbsp;" + f + "</div></html>");
-            l.setFont(Theme.font(Font.PLAIN, 13f));
-            l.setForeground(Color.WHITE);
-            l.setAlignmentX(Component.LEFT_ALIGNMENT);
-            l.setBorder(new EmptyBorder(0, 0, 12, 0));
-            p.add(l);
-        }
+
+        JLabel head = new JLabel("<html><body style='width:300px'>Banking work,<br>in flow.</body></html>");
+        head.setFont(Theme.font(Font.BOLD, 30f));
+        head.setForeground(Color.WHITE);
+        head.setAlignmentX(Component.LEFT_ALIGNMENT);
+        p.add(head);
+        Font tagFont = Theme.font(Font.PLAIN, 13.5f);
+        JLabel tag = new JLabel(wrapHtml("Plan, assign and deliver the daily work of your branch, back office and compliance teams.", tagFont, 296));
+        tag.setFont(tagFont);
+        tag.setForeground(new Color(0xBBD0D8));
+        tag.setAlignmentX(Component.LEFT_ALIGNMENT);
+        p.add(Box.createVerticalStrut(10));
+        p.add(tag);
+        p.add(Box.createVerticalStrut(26));
+        p.add(feature("kanban", "Kanban and calendar", "One board per day, drag to reschedule"));
+        p.add(Box.createVerticalStrut(12));
+        p.add(feature("calendar", "Automatic roll-over", "Unfinished work moves on, priority goes up"));
+        p.add(Box.createVerticalStrut(12));
+        p.add(feature("projects", "Full audit trail", "Every change is recorded with who and when"));
         p.add(Box.createVerticalGlue());
-        JLabel foot = new JLabel("Software Engineering semester project");
-        foot.setForeground(new Color(0x7F91AB));
-        foot.setFont(Theme.font(Font.PLAIN, 11f));
-        foot.setAlignmentX(Component.LEFT_ALIGNMENT);
-        p.add(foot);
         return p;
+    }
+
+    /** Breaks a text into lines that fit the width (Swing's HTML labels do not wrap reliably inside a BoxLayout). */
+    private static String wrapHtml(String text, Font font, int width) {
+        FontMetrics fm = new JLabel().getFontMetrics(font);
+        StringBuilder out = new StringBuilder("<html>"), line = new StringBuilder();
+        for (String word : text.split(" ")) {
+            String next = line.length() == 0 ? word : line + " " + word;
+            if (fm.stringWidth(next) > width && line.length() > 0) { out.append(line).append("<br>"); line = new StringBuilder(word); }
+            else line = new StringBuilder(next);
+        }
+        return out.append(line).append("</html>").toString();
+    }
+
+    private JComponent feature(String icon, String title, String text) {
+        JPanel row = new JPanel(new BorderLayout(12, 0));
+        row.setOpaque(false);
+        row.setAlignmentX(Component.LEFT_ALIGNMENT);
+        row.setMaximumSize(new Dimension(Integer.MAX_VALUE, 44));
+        JComponent badge = new JComponent() {
+            @Override public Dimension getPreferredSize() { return new Dimension(40, 40); }
+            @Override protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g2.setColor(new Color(255, 255, 255, 30));
+                g2.fillRoundRect(0, 0, 40, 40, 12, 12);
+                Widgets.Icons.paint(g2, icon, 11, 10, 18, Color.WHITE);
+                g2.dispose();
+            }
+        };
+        row.add(badge, BorderLayout.WEST);
+        JPanel t = new JPanel();
+        t.setOpaque(false);
+        t.setLayout(new BoxLayout(t, BoxLayout.Y_AXIS));
+        JLabel a = new JLabel(title);
+        a.setFont(Theme.font(Font.BOLD, 13f));
+        a.setForeground(Color.WHITE);
+        JLabel b = new JLabel(text);
+        b.setFont(Theme.font(Font.PLAIN, 11.5f));
+        b.setForeground(new Color(0xA9C3CB));
+        t.add(a); t.add(b);
+        row.add(t, BorderLayout.CENTER);
+        return row;
     }
 
     private JPanel formPanel(Runnable onQuit) {
         JPanel p = new JPanel();
-        p.setBackground(Color.WHITE);
+        p.setBackground(Theme.CARD);
         p.setLayout(new BoxLayout(p, BoxLayout.Y_AXIS));
-        p.setBorder(new EmptyBorder(44, 44, 30, 44));
+        p.setBorder(new EmptyBorder(52, 48, 30, 48));
 
         JLabel h = new JLabel("Welcome back");
         h.setFont(Theme.font(Font.BOLD, 24f));
@@ -118,6 +182,11 @@ public class LoginPanel extends JPanel {
         links.add(register); links.add(quit);
         p.add(links);
         p.add(Box.createVerticalGlue());
+        JLabel demo = new JLabel("<html>Demo accounts: <b>admin</b> / admin123 &nbsp;&middot;&nbsp; <b>nino</b> / nino123</html>");
+        demo.setFont(Theme.font(Font.PLAIN, 11.5f));
+        demo.setForeground(Theme.FAINT);
+        demo.setAlignmentX(Component.LEFT_ALIGNMENT);
+        p.add(demo);
         return p;
     }
 

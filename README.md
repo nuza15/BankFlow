@@ -56,9 +56,17 @@ which is the default, so that `bankflow.properties` is found).
 
 ## Look and feel
 
-Custom flat theme on top of the JDK's Nimbus look and feel (still no libraries): dark sidebar with vector icons,
-rounded cards with soft shadows, priority and status pills, avatar stacks, stat cards, slim scroll bars,
-flat drop-downs, a split-screen login window. All drawing is done in code (`Theme`, `Widgets`), so there are no image files.
+Custom theme on top of the JDK's Nimbus look and feel (still no libraries, no image files; everything is drawn in code):
+
+- **Dashboard** as the start screen: KPI cards, animated status donut, 7-day workload chart, per-member load bars,
+  "needs attention" list and recent activity.
+- **Command palette** (`Ctrl+K`): jump to any screen, run an action or search tasks from the keyboard.
+- **Light and dark theme** (sidebar button or View menu), remembered between runs.
+- **Toasts** for feedback instead of a silent status bar, **drag ghost** when moving cards on the board,
+  hover effects on cards and table rows, coloured Kanban columns, gradient buttons and avatars.
+- Split-screen login window with the BankFlow logo mark.
+
+Screenshots are in `docs/screenshots/` (generated with `test/bankflow/ScreenshotTool.java`).
 
 ## Desktop-specific behaviour
 

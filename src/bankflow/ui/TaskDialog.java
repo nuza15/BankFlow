@@ -64,9 +64,9 @@ public class TaskDialog extends JDialog {
         if (readOnly) buttons.add(new JLabel("Read-only: you are not assigned to this task.  "));
         buttons.add(save); buttons.add(cancel);
 
-        getContentPane().setBackground(Color.WHITE);
+        getContentPane().setBackground(Theme.CARD);
         JPanel head = new JPanel(new BorderLayout());
-        head.setBackground(Color.WHITE);
+        head.setBackground(Theme.CARD);
         head.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, Theme.BORDER), BorderFactory.createEmptyBorder(14, 18, 12, 18)));
         JLabel ht = new JLabel(task == null ? "New task" : task.getTitle());
         ht.setFont(Theme.font(Font.BOLD, 18f));
@@ -146,7 +146,7 @@ public class TaskDialog extends JDialog {
     private static JScrollPane framed(JScrollPane sp) {
         Widgets.thinScroll(sp);
         sp.setBorder(new Widgets.RoundBorder(Theme.FIELD, 10));
-        sp.getViewport().setBackground(Color.WHITE);
+        sp.getViewport().setBackground(Theme.CARD);
         return sp;
     }
 

@@ -51,4 +51,9 @@ public class AppContext {
     public void setFrame(Window frame) { this.frame = frame; }
     public void setRefreshAll(Runnable r) { this.refreshAll = r; }
     public void refreshAll() { refreshAll.run(); }
+
+    private java.util.function.Consumer<String> toaster = m -> { };
+    public void setToaster(java.util.function.Consumer<String> t) { this.toaster = t; }
+    /** Shows a short non-blocking confirmation message in the main window. */
+    public void toast(String message) { toaster.accept(message); }
 }
