@@ -8,7 +8,7 @@ import java.util.List;
 
 /** In-memory data container. The repository persists this object to disk. */
 public class Database implements Serializable {
-    private static final long serialVersionUID = 1L;
+    private static final long serialVersionUID = 2L;
 
     private final List<User> users = new ArrayList<>();
     private final List<Project> projects = new ArrayList<>();
@@ -58,6 +58,11 @@ public class Database implements Serializable {
     public Task findTask(int id) {
         for (Task t : tasks) if (t.getId() == id) return t;
         return null;
+    }
+
+    /** False for data files written by an older version of the app (some lists come back null). */
+    public boolean isValid() {
+        return users != null && projects != null && taskTypes != null && statuses != null && tasks != null && history != null;
     }
 
     /** Adds the default statuses and demo data when the database is first created. */
