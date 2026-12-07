@@ -12,11 +12,15 @@ import java.util.stream.Collectors;
 public class TaskController {
     private final TaskRepository repository;
     private final Database db;
+    private final EventBus events = new EventBus();
 
     public TaskController(TaskRepository repository) {
         this.repository = repository;
         this.db = repository.getDatabase();
     }
+
+    /** Listeners register here to hear about changes (toasts, refreshing, statistics...). */
+    public EventBus events() { return events; }
 
     // ------------------------------------------------------------------ create / update / delete
     public Task createTask(TaskRequest req, TeamMember by) {
@@ -28,6 +32,7 @@ public class TaskController {
         for (String n : req.getNoteTexts()) t.addNote(new Note(db.nextId(), n, by));
         log(t, by, "Task created", "", t.getTitle());
         repository.save(t);
+        events.publish(new TaskEvent.Created(t, by));
         return t;
     }
 
@@ -56,6 +61,7 @@ public class TaskController {
     public void deleteTask(Task t, TeamMember by) {
         requireManage(t, by);
         repository.delete(t);
+        events.publish(new TaskEvent.Deleted(t, by));
     }
 
     // ------------------------------------------------------------------ workflow
@@ -67,7 +73,11 @@ public class TaskController {
         t.setStatusOn(day, s);
         log(t, by, "Status changed", old.getName(), s.getName() + (t.isRecurring() ? " (" + day + ")" : ""));
         repository.flush();
+        events.publish(new TaskEvent.StatusChanged(t, day, old, s, by));
     }
+
+    /** Marks the occurrence on {@code day} as done (status Completed). */
+    public void markDone(Task t, LocalDate day, TeamMember by) { changeStatus(t, day, db.completed(), by); }
 
     public void reschedule(Task t, LocalDate from, LocalDate to, boolean occurrenceOnly, TeamMember by) {
         requireManage(t, by);
@@ -76,6 +86,7 @@ public class TaskController {
         else t.reschedule(from, to);
         log(t, by, "Rescheduled", from.toString(), to.toString() + (t.isRecurring() && !occurrenceOnly ? " (series)" : ""));
         repository.flush();
+        events.publish(new TaskEvent.Rescheduled(t, from, to, by));
     }
 
     public void addNote(Task t, String text, TeamMember by) {
@@ -87,14 +98,19 @@ public class TaskController {
 
     // ------------------------------------------------------------------ queries
     public List<Task> tasksOn(LocalDate day, TaskFilter f) {
+        Status todo = db.todo(), completed = db.completed();
         return repository.findByDate(day).stream().filter(f::matches)
+                .filter(t -> !f.isHideCompleted() || !t.getStatusOn(day, todo).equals(completed))
                 .sorted(Comparator.comparing(Task::getPriority).reversed().thenComparing(Task::getTitle))
                 .collect(Collectors.toList());
     }
 
     public List<Task> search(TaskFilter f) {
         LocalDate today = LocalDate.now();
+        Status completed = db.completed();
         return repository.findAll().stream().filter(f::matches)
+                // a finished one-time task leaves the lists; a recurring series stays (only single days are finished)
+                .filter(t -> !f.isHideCompleted() || t.isRecurring() || !completed.equals(t.getStatus()))
                 .sorted(Comparator.comparing((Task t) -> t.getNextDate(today)).thenComparing(Comparator.comparing(Task::getPriority).reversed()))
                 .collect(Collectors.toList());
     }

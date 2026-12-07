@@ -2,6 +2,7 @@ package bankflow.ui;
 
 import bankflow.AppContext;
 import bankflow.model.*;
+import bankflow.service.TaskFilter;
 import java.awt.*;
 import java.awt.event.ActionEvent;
 import java.time.LocalDate;
@@ -55,9 +56,9 @@ public class KanbanPanel extends JPanel implements Refreshable {
         return Widgets.header("Daily Board", sub, Widgets.buttonRow(prev, today, next, Box.createHorizontalStrut(10), add));
     }
 
-    private JComponent stat(String label, int value, Color color) {
-        Widgets.RoundedPanel p = new Widgets.RoundedPanel(new BorderLayout(10, 0)).arc(12).pad(10, 14, 10, 14);
-        p.add(new Widgets.Dot(color), BorderLayout.WEST);
+    private JComponent stat(String label, int value, Color color, String icon) {
+        Widgets.RoundedPanel p = new Widgets.RoundedPanel(new BorderLayout(12, 0)).arc(14).pad(10, 14, 10, 14);
+        p.add(Widgets.iconBadge(icon, color, 38), BorderLayout.WEST);
         JLabel num = new JLabel(String.valueOf(value));
         num.setFont(Theme.font(Font.BOLD, 20f));
         num.setForeground(Theme.TEXT);
@@ -76,16 +77,20 @@ public class KanbanPanel extends JPanel implements Refreshable {
         headerHolder.add(buildHeader(), BorderLayout.CENTER);
         board.removeAll();
         stats.removeAll();
-        List<Task> tasks = ctx.tasks().tasksOn(day, filterBar.getFilter());
+        TaskFilter filter = filterBar.getFilter();
+        boolean hideDone = filter.isHideCompleted();
+        filter.setHideCompleted(false);
+        List<Task> tasks = ctx.tasks().tasksOn(day, filter);   // everything, so the counters below stay correct
         Status todo = ctx.db().todo();
         long inProgress = tasks.stream().filter(t -> t.getStatusOn(day, todo).equals(ctx.db().inProgress())).count();
         long completed = tasks.stream().filter(t -> t.getStatusOn(day, todo).equals(ctx.db().completed())).count();
         long high = tasks.stream().filter(t -> t.getPriority() == Priority.HIGH && !t.getStatusOn(day, todo).equals(ctx.db().completed())).count();
-        stats.add(stat("Tasks on this day", tasks.size(), Theme.ACCENT));
-        stats.add(stat("In progress", (int) inProgress, new Color(0x3B82F6)));
-        stats.add(stat("Completed", (int) completed, new Color(0x22A06B)));
-        stats.add(stat("High priority open", (int) high, UiUtil.priorityColor(Priority.HIGH)));
+        stats.add(stat("Tasks on this day", tasks.size(), Theme.ACCENT, "dashboard"));
+        stats.add(stat("In progress", (int) inProgress, new Color(0x3B82F6), "kanban"));
+        stats.add(stat("Completed", (int) completed, new Color(0x22A06B), "check"));
+        stats.add(stat("High priority open", (int) high, UiUtil.priorityColor(Priority.HIGH), "alert"));
         for (Status s : ctx.db().getStatuses()) {
+            if (hideDone && s.equals(ctx.db().completed())) continue;   // finished tasks disappear from the board
             List<Task> inColumn = tasks.stream().filter(t -> t.getStatusOn(day, todo).equals(s)).toList();
             board.add(column(s, inColumn));
         }
@@ -94,7 +99,7 @@ public class KanbanPanel extends JPanel implements Refreshable {
     }
 
     private JPanel column(Status s, List<Task> tasks) {
-        Widgets.RoundedPanel column = new Widgets.RoundedPanel(new BorderLayout()).fill(Theme.COLUMN).line(null).shadow(false).arc(14);
+        Widgets.RoundedPanel column = new Widgets.RoundedPanel(new BorderLayout()).fill(Theme.COLUMN).line(null).shadow(false).arc(14).topAccent(Theme.statusColor(ctx.db(), s));
         JPanel head = new JPanel(new BorderLayout(8, 0));
         head.setOpaque(false);
         head.setBorder(new EmptyBorder(12, 14, 8, 14));
@@ -107,7 +112,7 @@ public class KanbanPanel extends JPanel implements Refreshable {
         head.add(nameBox, BorderLayout.WEST);
         JPanel cnt = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
         cnt.setOpaque(false);
-        cnt.add(new Widgets.Pill(String.valueOf(tasks.size()), Theme.MUTED, Color.WHITE));
+        cnt.add(new Widgets.Pill(String.valueOf(tasks.size()), Theme.MUTED, Theme.CARD));
         head.add(cnt, BorderLayout.EAST);
         column.add(head, BorderLayout.NORTH);
 
@@ -126,7 +131,7 @@ public class KanbanPanel extends JPanel implements Refreshable {
         }
         if (tasks.isEmpty()) {
             JLabel empty = new JLabel("Drop tasks here", SwingConstants.CENTER);
-            empty.setForeground(new Color(0x9AA3B2));
+            empty.setForeground(Theme.FAINT);
             empty.setFont(Theme.font(Font.ITALIC, 12.5f));
             empty.setAlignmentX(Component.LEFT_ALIGNMENT);
             empty.setBorder(new EmptyBorder(30, 0, 30, 0));

@@ -8,7 +8,7 @@ import java.util.List;
 
 /** In-memory data container. The repository persists this object to disk. */
 public class Database implements Serializable {
-    private static final long serialVersionUID = 1L;
+    private static final long serialVersionUID = 2L;
 
     private final List<User> users = new ArrayList<>();
     private final List<Project> projects = new ArrayList<>();
@@ -19,7 +19,18 @@ public class Database implements Serializable {
     private int nextId = 1;
     private LocalDate lastProcessedDay;
 
-    public int nextId() { return nextId++; }
+    private transient java.util.function.IntSupplier idSource;
+
+    /** Lets a storage backend (MySQL) hand out ids, so several clients never clash. */
+    public void setIdSource(java.util.function.IntSupplier source) { this.idSource = source; }
+
+    public int nextId() { return idSource != null ? idSource.getAsInt() : nextId++; }
+
+    /** Empties everything (used before reloading from storage). */
+    public void clearAll() {
+        users.clear(); projects.clear(); taskTypes.clear(); statuses.clear(); tasks.clear(); history.clear();
+        lastProcessedDay = null;
+    }
 
     public List<User> getUsers() { return users; }
     public List<Project> getProjects() { return projects; }
@@ -47,6 +58,11 @@ public class Database implements Serializable {
     public Task findTask(int id) {
         for (Task t : tasks) if (t.getId() == id) return t;
         return null;
+    }
+
+    /** False for data files written by an older version of the app (some lists come back null). */
+    public boolean isValid() {
+        return users != null && projects != null && taskTypes != null && statuses != null && tasks != null && history != null;
     }
 
     /** Adds the default statuses and demo data when the database is first created. */
@@ -96,7 +112,42 @@ public class Database implements Serializable {
                 rec, Priority.MEDIUM, 45, pBranch, todo(), List.of(today.minusDays(3)), List.of(giorgi), List.of());
         add(new RecurringTask(nextId(), admin, new RecurrenceRule(Frequency.WEEKLY, 1)), "Prepare weekly AML report", "Compile suspicious activity indicators for compliance.",
                 comp, Priority.LOW, 60, pComp, todo(), List.of(today), List.of(luka), List.of());
+        seedHistory(today, admin, List.of(nino, luka, giorgi), List.of(kyc, loan, fraud, comp, cust, rec), List.of(pLoans, pComp, pBranch));
         lastProcessedDay = today.minusDays(1);
+    }
+
+    /**
+     * Finished work from the two previous sprints and the start of the current one, with a realistic audit trail,
+     * so that the Sprint and Insights screens show something meaningful on a fresh installation.
+     */
+    private void seedHistory(LocalDate today, Administrator admin, List<TeamMember> team, List<TaskType> types, List<Project> projs) {
+        Sprint current = Sprint.of(today);
+        // sprint offset, day inside the sprint, title, type, priority, minutes, project, member
+        Object[][] done = {
+            {-2, 0, "Onboard new branch teller", 4, Priority.MEDIUM, 120, 2, 0}, {-2, 1, "KYC refresh: corporate clients", 0, Priority.HIGH, 180, 1, 1},
+            {-2, 2, "Reconcile month-end ledger", 5, Priority.HIGH, 150, 2, 2}, {-2, 4, "Review overdraft limits", 1, Priority.MEDIUM, 90, 0, 0},
+            {-2, 7, "Investigate duplicate payment", 2, Priority.HIGH, 120, 1, 1}, {-2, 8, "Update branch opening hours notice", 4, Priority.LOW, 30, 2, 2},
+            {-2, 10, "Quarterly AML sample check", 3, Priority.MEDIUM, 180, 1, 1},
+            {-1, 0, "Approve small-business loan batch", 1, Priority.HIGH, 240, 0, 0}, {-1, 1, "Fix customer address mismatches", 4, Priority.LOW, 60, 2, 2},
+            {-1, 2, "Chargeback request #702", 2, Priority.MEDIUM, 90, 1, 1}, {-1, 3, "ATM cash audit: Branch 2", 5, Priority.MEDIUM, 120, 2, 2},
+            {-1, 5, "Sanctions list screening", 3, Priority.HIGH, 150, 1, 1}, {-1, 7, "Mortgage valuation follow-ups", 1, Priority.MEDIUM, 120, 0, 0},
+            {-1, 8, "Archive closed accounts", 4, Priority.LOW, 90, 2, 2}, {-1, 10, "Fraud alert rule review", 2, Priority.HIGH, 120, 1, 1},
+            {0, 0, "Prepare credit committee pack", 1, Priority.HIGH, 150, 0, 0}, {0, 1, "KYC: new retail customers", 0, Priority.MEDIUM, 90, 0, 0},
+            {0, 2, "Reconcile suspense account", 5, Priority.MEDIUM, 120, 2, 2}, {0, 3, "Update FX rate sheet", 4, Priority.LOW, 30, 2, 2},
+            {0, 4, "Review failed transfers", 2, Priority.HIGH, 100, 1, 1}, {0, 5, "Customer complaint #1190", 4, Priority.MEDIUM, 60, 2, 2},
+        };
+        for (Object[] r : done) {
+            Sprint sp = current;
+            for (int i = 0; i > (int) r[0]; i--) sp = sp.previous();
+            LocalDate date = sp.start().plusDays((int) r[1]);
+            if (!date.isBefore(today)) continue;   // never in the future
+            TeamMember who = team.get((int) r[7]);
+            Task t = new OneTimeTask(nextId(), admin);
+            add(t, (String) r[2], "", types.get((int) r[3]), (Priority) r[4], (int) r[5], projs.get((int) r[6]), completed(), List.of(date), List.of(who), List.of());
+            history.add(new HistoryEntry(nextId(), t, admin, "Task created", "", t.getTitle(), date.minusDays(2).atTime(9, 0)));
+            history.add(new HistoryEntry(nextId(), t, who, "Status changed", "To Do", "In Progress", date.atTime(9, 30)));
+            history.add(new HistoryEntry(nextId(), t, who, "Status changed", "In Progress", "Completed", date.atTime(11 + (int) r[5] / 60 + ((int) r[1] % 3), 15)));
+        }
     }
 
     private void add(Task t, String title, String desc, TaskType type, Priority p, int minutes, Project project,

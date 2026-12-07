@@ -12,7 +12,7 @@ public class TaskCard extends Widgets.RoundedPanel {
     public TaskCard(AppContext ctx, Task t, LocalDate day) {
         super(new BorderLayout());
         boolean done = t.getStatusOn(day, ctx.db().todo()).equals(ctx.db().completed());
-        accent(UiUtil.priorityColor(t.getPriority())).arc(12).pad(10, 16, 10, 12);
+        accent(UiUtil.priorityColor(t.getPriority())).arc(12).pad(10, 16, 10, 12).hoverable();
 
         JPanel box = new JPanel();
         box.setOpaque(false);
@@ -59,12 +59,20 @@ public class TaskCard extends Widgets.RoundedPanel {
             info.add(sub);
         }
         if (t instanceof RecurringTask r) {
-            Widgets.Pill p = new Widgets.Pill(r.getRule().toString(), new Color(0x5B4BC4), new Color(0xEFEBFF));
+            Widgets.Pill p = Widgets.Pill.colored(r.getRule().toString(), new Color(0x7C6BF0));
             info.add(p);
         }
         bottom.add(info, BorderLayout.WEST);
-        bottom.add(new Widgets.AvatarStack(t.getAssignees(), 22), BorderLayout.EAST);
-        bottom.setMaximumSize(new Dimension(Integer.MAX_VALUE, 30));
+        JPanel east = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        east.setOpaque(false);
+        if (!done && ctx.user().canManage(t)) {
+            Widgets.DoneButton b = new Widgets.DoneButton();
+            b.addActionListener(e -> TaskActions.markDone(ctx, this, t, day));
+            east.add(b);
+        }
+        east.add(new Widgets.AvatarStack(t.getAssignees(), 22));
+        bottom.add(east, BorderLayout.EAST);
+        bottom.setMaximumSize(new Dimension(Integer.MAX_VALUE, 32));
         box.add(bottom);
         add(box, BorderLayout.CENTER);
 

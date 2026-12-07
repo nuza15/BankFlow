@@ -41,7 +41,7 @@ public class TeamPanel extends JPanel implements Refreshable {
             User u = rows.get(t.convertRowIndexToModel(r));
             JPanel p = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 3));
             p.setOpaque(true);
-            p.setBackground(sel ? Theme.ACCENT_SOFT : (r % 2 == 1 ? new Color(0xFAFBFD) : Color.WHITE));
+            p.setBackground(Theme.rowBackground(sel, r));
             p.add(new Widgets.AvatarIcon(u, 26));
             p.add(new JLabel(u.getFullName()));
             return p;
@@ -49,7 +49,7 @@ public class TeamPanel extends JPanel implements Refreshable {
         table.getColumnModel().getColumn(4).setCellRenderer((t, v, sel, foc, r, c) -> {
             JPanel p = new JPanel(new GridBagLayout());
             p.setOpaque(true);
-            p.setBackground(sel ? Theme.ACCENT_SOFT : (r % 2 == 1 ? new Color(0xFAFBFD) : Color.WHITE));
+            p.setBackground(Theme.rowBackground(sel, r));
             GridBagConstraints gc = new GridBagConstraints();
             gc.insets = new Insets(0, 12, 0, 0); gc.anchor = GridBagConstraints.WEST;
             boolean active = "Active".equals(v);

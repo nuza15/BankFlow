@@ -11,6 +11,7 @@ public class TaskFilter {
     private Priority priority;
     private TaskType type;
     private User currentUser;
+    private boolean hideCompleted;
 
     public String getKeyword() { return keyword; }
     public void setKeyword(String keyword) { this.keyword = keyword == null ? "" : keyword.trim(); }
@@ -25,6 +26,9 @@ public class TaskFilter {
     public TaskType getType() { return type; }
     public void setType(TaskType type) { this.type = type; }
     public void setCurrentUser(User currentUser) { this.currentUser = currentUser; }
+    /** When true, tasks (or occurrences) that are marked as done are left out of the result. */
+    public boolean isHideCompleted() { return hideCompleted; }
+    public void setHideCompleted(boolean hideCompleted) { this.hideCompleted = hideCompleted; }
 
     public boolean isActive() {
         return !keyword.isEmpty() || onlyMine || assignee != null || project != null || priority != null || type != null;

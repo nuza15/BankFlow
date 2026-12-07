@@ -18,7 +18,7 @@ public class LoginDialog extends JDialog {
         getRootPane().setDefaultButton(panel.getDefaultButton());
         getRootPane().registerKeyboardAction(e -> { result = null; dispose(); }, KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), JComponent.WHEN_IN_FOCUSED_WINDOW);
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
-        setSize(780, 470);
+        setSize(900, 540);
         setResizable(false);
         setLocationRelativeTo(null);
     }

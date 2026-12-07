@@ -2,6 +2,7 @@ package bankflow.ui;
 
 import bankflow.AppContext;
 import bankflow.model.*;
+import bankflow.service.ChangeStatusCommand;
 import java.awt.Component;
 import java.time.LocalDate;
 import javax.swing.*;
@@ -22,7 +23,25 @@ public final class TaskActions {
                         "Open subtasks", JOptionPane.OK_CANCEL_OPTION, JOptionPane.QUESTION_MESSAGE);
                 if (r != JOptionPane.OK_OPTION) return;
             }
-            ctx.tasks().changeStatus(t, day, s, ctx.user());
+            Status old = t.getStatusOn(day, ctx.db().todo());
+            if (!old.equals(s)) ctx.undo().run(new ChangeStatusCommand(ctx.tasks(), t, day, old, s, ctx.user()));
+            ctx.refreshAll();
+        } catch (RuntimeException ex) {
+            UiUtil.showError(parent, ex);
+            ctx.refreshAll();
+        }
+    }
+
+    /** The "Done" button: completes the task for that day. Finished tasks are hidden unless "Show completed" is on. */
+    public static void markDone(AppContext ctx, Component parent, Task t, LocalDate day) {
+        try {
+            if (t.hasOpenSubtasks()) {
+                int r = JOptionPane.showConfirmDialog(parent, "This task still has open subtasks. Mark it as done anyway?",
+                        "Open subtasks", JOptionPane.OK_CANCEL_OPTION, JOptionPane.QUESTION_MESSAGE);
+                if (r != JOptionPane.OK_OPTION) return;
+            }
+            Status old = t.getStatusOn(day, ctx.db().todo());
+            if (!old.equals(ctx.db().completed())) ctx.undo().run(new ChangeStatusCommand(ctx.tasks(), t, day, old, ctx.db().completed(), ctx.user()));
             ctx.refreshAll();
         } catch (RuntimeException ex) {
             UiUtil.showError(parent, ex);
@@ -48,6 +67,11 @@ public final class TaskActions {
         JMenuItem open = new JMenuItem(can ? "Open / Edit..." : "Open...");
         open.addActionListener(e -> open(ctx, t, day));
         m.add(open);
+        boolean isDone = t.getStatusOn(day, ctx.db().todo()).equals(ctx.db().completed());
+        JMenuItem done = new JMenuItem("Mark as done");
+        done.setEnabled(can && !isDone);
+        done.addActionListener(e -> markDone(ctx, parent, t, day));
+        m.add(done);
         JMenu move = new JMenu("Move to status");
         move.setEnabled(can);
         Status current = t.getStatusOn(day, ctx.db().todo());

@@ -3,6 +3,7 @@ package bankflow.ui;
 import bankflow.model.*;
 import java.awt.*;
 import java.awt.datatransfer.*;
+import java.awt.dnd.DragSource;
 import java.awt.event.*;
 import java.awt.image.BufferedImage;
 import java.time.LocalDate;
@@ -35,12 +36,18 @@ public final class UiUtil {
         }
     }
 
+    /** Mixes a colour toward the card background (white in light mode, dark navy in dark mode). */
     public static Color tint(Color c, double amount) {
-        int r = (int) (c.getRed() + (255 - c.getRed()) * amount);
-        int g = (int) (c.getGreen() + (255 - c.getGreen()) * amount);
-        int b = (int) (c.getBlue() + (255 - c.getBlue()) * amount);
+        Color t = Theme.isDark() ? Theme.CARD : Color.WHITE;
+        amount = Theme.isDark() ? Math.min(0.88, amount + 0.02) : amount;
+        int r = (int) (c.getRed() + (t.getRed() - c.getRed()) * amount);
+        int g = (int) (c.getGreen() + (t.getGreen() - c.getGreen()) * amount);
+        int b = (int) (c.getBlue() + (t.getBlue() - c.getBlue()) * amount);
         return new Color(r, g, b);
     }
+
+    /** Readable text colour for a label on a tinted background of colour c. */
+    public static Color pillText(Color c) { return Theme.isDark() ? tint(c, 0.25) : c.darker(); }
 
     public static String duration(int minutes) {
         int h = minutes / 60, m = minutes % 60;
@@ -52,16 +59,26 @@ public final class UiUtil {
         JOptionPane.showMessageDialog(parent, ex.getMessage() == null ? ex.toString() : ex.getMessage(), "BankFlow", JOptionPane.WARNING_MESSAGE);
     }
 
-    public static Image appIcon() {
-        BufferedImage img = new BufferedImage(64, 64, BufferedImage.TYPE_INT_ARGB);
+    /** The BankFlow logo: a teal rounded square with three rising bars and a gold coin. */
+    public static Image appIcon() { return logo(64); }
+
+    public static BufferedImage logo(int size) {
+        double k = size / 64.0;
+        BufferedImage img = new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB);
         Graphics2D g = img.createGraphics();
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-        g.setColor(new Color(0x2D3E50));
-        g.fillRoundRect(2, 2, 60, 60, 16, 16);
+        g.scale(k, k);
+        g.setPaint(new GradientPaint(0, 0, new Color(0x19A89C), 64, 64, new Color(0x0A625A)));
+        g.fillRoundRect(1, 1, 62, 62, 18, 18);
+        g.setColor(new Color(255, 255, 255, 235));
+        g.fillRoundRect(14, 36, 9, 14, 3, 3);
+        g.fillRoundRect(27, 27, 9, 23, 3, 3);
+        g.fillRoundRect(40, 16, 9, 34, 3, 3);
         g.setColor(new Color(0xF2C14E));
-        g.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 40));
-        FontMetrics fm = g.getFontMetrics();
-        g.drawString("B", (64 - fm.stringWidth("B")) / 2, 46);
+        g.fillOval(38, 6, 14, 14);
+        g.setColor(new Color(0xB98A1E));
+        g.setStroke(new BasicStroke(1.5f));
+        g.drawOval(38, 6, 14, 14);
         g.dispose();
         return img;
     }
@@ -92,6 +109,15 @@ public final class UiUtil {
             @Override public void mousePressed(MouseEvent e) { start = e.getPoint(); }
             @Override public void mouseDragged(MouseEvent e) {
                 if (start != null && start.distance(e.getPoint()) > 6) {
+                    if (DragSource.isDragImageSupported() && comp.getWidth() > 0 && comp.getHeight() > 0) {
+                        BufferedImage ghost = new BufferedImage(comp.getWidth(), comp.getHeight(), BufferedImage.TYPE_INT_ARGB);
+                        Graphics2D gg = ghost.createGraphics();
+                        gg.setComposite(AlphaComposite.SrcOver.derive(0.82f));
+                        comp.paint(gg);
+                        gg.dispose();
+                        comp.getTransferHandler().setDragImage(ghost);
+                        comp.getTransferHandler().setDragImageOffset(new Point(start.x, start.y));
+                    }
                     comp.getTransferHandler().exportAsDrag(comp, e, TransferHandler.MOVE);
                     start = null;
                 }

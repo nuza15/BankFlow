@@ -19,7 +19,9 @@ public class FileTaskRepository extends InMemoryTaskRepository {
     private Database load() {
         if (Files.exists(file)) {
             try (ObjectInputStream in = new ObjectInputStream(new BufferedInputStream(Files.newInputStream(file)))) {
-                return (Database) in.readObject();
+                Database d = (Database) in.readObject();
+                if (d.isValid()) return d;
+                throw new IOException("data file from an older version");
             } catch (Exception e) {
                 try { Files.move(file, file.resolveSibling("bankflow.corrupt-" + System.currentTimeMillis())); }
                 catch (IOException ignored) { }
