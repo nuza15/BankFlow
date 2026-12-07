@@ -11,7 +11,15 @@ import javax.swing.*;
 
 /** Dark navigation sidebar: brand, quick-search pill, workspace and administration links, theme switch, current user. */
 public class Sidebar extends JPanel {
+    private JPanel nav;   // the navigation block; it scrolls when the window is short
+
     public Sidebar(AppContext ctx, List<String> workspace, List<String> admin, Map<String, String> icons,
+                   Map<String, AbstractButton> navButtons, Consumer<String> onNav, Runnable onLogout,
+                   Runnable onPalette, Runnable onTheme) {
+        this(ctx, workspace, List.of(), admin, icons, navButtons, onNav, onLogout, onPalette, onTheme);
+    }
+
+    public Sidebar(AppContext ctx, List<String> workspace, List<String> reports, List<String> admin, Map<String, String> icons,
                    Map<String, AbstractButton> navButtons, Consumer<String> onNav, Runnable onLogout,
                    Runnable onPalette, Runnable onTheme) {
         setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
@@ -40,13 +48,31 @@ public class Sidebar extends JPanel {
         add(Box.createVerticalStrut(22));
 
         ButtonGroup g = new ButtonGroup();
-        add(sectionLabel("WORKSPACE"));
+        nav = new JPanel();
+        nav.setOpaque(false);
+        nav.setLayout(new BoxLayout(nav, BoxLayout.Y_AXIS));
+        nav.add(sectionLabel("WORKSPACE"));
         for (String n : workspace) addNav(g, n, icons.get(n), navButtons, onNav);
+        if (!reports.isEmpty()) {
+            nav.add(Box.createVerticalStrut(14));
+            nav.add(sectionLabel("ANALYTICS"));
+            for (String n : reports) addNav(g, n, icons.get(n), navButtons, onNav);
+        }
         if (!admin.isEmpty()) {
-            add(Box.createVerticalStrut(18));
-            add(sectionLabel("ADMINISTRATION"));
+            nav.add(Box.createVerticalStrut(14));
+            nav.add(sectionLabel("ADMINISTRATION"));
             for (String n : admin) addNav(g, n, icons.get(n), navButtons, onNav);
         }
+        JScrollPane scroll = new JScrollPane(nav, ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED, ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+        scroll.setBorder(BorderFactory.createEmptyBorder());
+        scroll.setViewportBorder(BorderFactory.createEmptyBorder());
+        scroll.setOpaque(false);
+        scroll.getViewport().setOpaque(false);
+        scroll.getVerticalScrollBar().setUnitIncrement(16);
+        scroll.getVerticalScrollBar().setPreferredSize(new Dimension(0, 0));   // no visible bar; the mouse wheel still scrolls
+        scroll.setAlignmentX(Component.LEFT_ALIGNMENT);
+        scroll.setMinimumSize(new Dimension(0, 120));   // lets the navigation shrink (and scroll) in a short window instead of overlapping the user block
+        add(scroll);
         add(Box.createVerticalGlue());
 
         JPanel user = new JPanel(new BorderLayout(10, 0));
@@ -160,6 +186,7 @@ public class Sidebar extends JPanel {
         l.setFont(Theme.font(Font.BOLD, 10.5f));
         l.setBorder(BorderFactory.createEmptyBorder(0, 8, 8, 0));
         l.setAlignmentX(Component.LEFT_ALIGNMENT);
+        l.setMaximumSize(new Dimension(Integer.MAX_VALUE, l.getPreferredSize().height));
         return l;
     }
 
@@ -168,7 +195,8 @@ public class Sidebar extends JPanel {
         b.addActionListener(e -> onNav.accept(name));
         g.add(b);
         navButtons.put(name, b);
-        add(b);
-        add(Box.createVerticalStrut(4));
+        b.setAlignmentX(Component.LEFT_ALIGNMENT);
+        nav.add(b);
+        nav.add(Box.createVerticalStrut(2));
     }
 }

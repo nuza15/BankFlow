@@ -79,8 +79,8 @@ public class ScreenshotTool {
     /** A whole window: sidebar + filter bar + screen + status bar. */
     static JPanel window(AppContext ctx, String selected, java.util.function.Function<FilterBar, JPanel> screen, boolean filters) {
         java.util.Map<String, AbstractButton> nav = new java.util.LinkedHashMap<>();
-        Sidebar sb = new Sidebar(ctx, List.of("Dashboard", "My Tasks", "Backlog", "Kanban Board", "Calendar"), List.of("Projects", "Team", "Types & Statuses"),
-                Map.ofEntries(Map.entry("My Tasks", "check"), Map.entry("Dashboard", "dashboard"), Map.entry("Backlog", "backlog"), Map.entry("Kanban Board", "kanban"), Map.entry("Calendar", "calendar"), Map.entry("Projects", "projects"), Map.entry("Team", "team"), Map.entry("Types & Statuses", "settings")),
+        Sidebar sb = new Sidebar(ctx, List.of("Dashboard", "My Tasks", "Backlog", "Kanban Board", "Calendar"), List.of("Sprint", "Insights"), List.of("Projects", "Team", "Types & Statuses"),
+                Map.ofEntries(Map.entry("Sprint", "sprint"), Map.entry("Insights", "insights"), Map.entry("My Tasks", "check"), Map.entry("Dashboard", "dashboard"), Map.entry("Backlog", "backlog"), Map.entry("Kanban Board", "kanban"), Map.entry("Calendar", "calendar"), Map.entry("Projects", "projects"), Map.entry("Team", "team"), Map.entry("Types & Statuses", "settings")),
                 nav, n -> { }, () -> { }, () -> { }, () -> { });
         nav.get(selected).setSelected(true);
         FilterBar fb = new FilterBar(ctx);
@@ -101,6 +101,8 @@ public class ScreenshotTool {
     static void renderAll(AppContext ctx, String suffix) throws Exception {
         shot(window(ctx, "Dashboard", fb -> new DashboardPanel(ctx, n -> { }), false), 1320, 860, "dashboard" + suffix);
         shot(window(ctx, "Kanban Board", fb -> new KanbanPanel(ctx, fb), true), 1320, 780, "kanban" + suffix);
+        shot(window(ctx, "Sprint", fb -> new SprintPanel(ctx), false), 1320, 860, "sprint" + suffix);
+        shot(window(ctx, "Insights", fb -> new InsightsPanel(ctx), false), 1320, 860, "insights" + suffix);
         TeamMember keep = ctx.user();
         ctx.setUser((TeamMember) ctx.db().findUser("nino"));
         shot(window(ctx, "My Tasks", fb -> new MyTasksPanel(ctx), false), 1320, 700, "mytasks" + suffix);

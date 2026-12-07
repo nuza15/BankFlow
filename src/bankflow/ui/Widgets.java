@@ -506,8 +506,8 @@ public final class Widgets {
             setContentAreaFilled(false); setFocusPainted(false); setBorderPainted(false); setOpaque(false);
             setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
             setAlignmentX(Component.LEFT_ALIGNMENT);
-            setMaximumSize(new Dimension(Integer.MAX_VALUE, 40));
-            setPreferredSize(new Dimension(190, 40));
+            setMaximumSize(new Dimension(Integer.MAX_VALUE, 38));
+            setPreferredSize(new Dimension(190, 38));
             addMouseListener(new MouseAdapter() {
                 @Override public void mouseEntered(MouseEvent e) { hover = true; repaint(); }
                 @Override public void mouseExited(MouseEvent e) { hover = false; repaint(); }
@@ -561,6 +561,16 @@ public final class Widgets {
                     g.drawRoundRect(x, y + 1, 4, s - 4, 2, 2);
                     g.drawRoundRect(x + 7, y + 1, 4, s - 9, 2, 2);
                     g.drawRoundRect(x + 14, y + 1, 4, s - 6, 2, 2);
+                }
+                case "insights" -> {
+                    g.drawLine(x, y, x, y + s - 1); g.drawLine(x, y + s - 1, x + s - 1, y + s - 1);
+                    g.drawLine(x + 3, y + s - 6, x + 7, y + 8); g.drawLine(x + 7, y + 8, x + 11, y + 12); g.drawLine(x + 11, y + 12, x + s - 2, y + 3);
+                    g.fillOval(x + s - 5, y + 1, 4, 4);
+                }
+                case "sprint" -> {
+                    g.drawArc(x + 1, y + 1, s - 4, s - 4, 40, 270);
+                    g.drawLine(x + s - 4, y + 1, x + s - 3, y + 6); g.drawLine(x + s - 4, y + 1, x + s - 9, y + 3);
+                    g.drawLine(x + 8, y + 5, x + 8, y + 9); g.drawLine(x + 8, y + 9, x + 11, y + 11);
                 }
                 case "calendar" -> {
                     g.drawRoundRect(x, y + 2, s - 1, s - 3, 4, 4);

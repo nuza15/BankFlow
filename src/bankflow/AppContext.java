@@ -13,6 +13,7 @@ public class AppContext {
     private final AdminController admin;
     private final SchedulerService scheduler;
     private final AuthService auth;
+    private final UndoManager undo = new UndoManager();
     private TeamMember user;
     private Runnable refreshAll = () -> { };
     private Window frame;
@@ -34,7 +35,10 @@ public class AppContext {
     public SchedulerService scheduler() { return scheduler; }
     public AuthService auth() { return auth; }
     public TeamMember user() { return user; }
-    public void setUser(TeamMember user) { this.user = user; }
+    public void setUser(TeamMember user) { this.user = user; undo.clear(); }
+    /** Undo / redo history of the logged-in user's actions. */
+    public UndoManager undo() { return undo; }
+    public EventBus events() { return tasks.events(); }
     /**
      * Reloads all data from storage (changes by other users) and re-binds the logged-in user.
      * Returns false if the user's account no longer exists or was deactivated.

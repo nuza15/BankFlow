@@ -118,6 +118,60 @@ public class SelfTest {
         TaskFilter onlyNino = new TaskFilter(); onlyNino.setOnlyMine(true); onlyNino.setCurrentUser(nino);
         check("my tasks only contains tasks assigned to me", tc.search(onlyNino).stream().allMatch(t -> t.getAssignees().contains(nino)));
 
+        // --- Agile: sprints, burndown, velocity
+        Sprint sp = Sprint.of(today);
+        check("sprint contains today and lasts 14 days", sp.contains(today) && sp.start().plusDays(13).equals(sp.end()));
+        check("sprints follow each other without gaps", sp.next().start().equals(sp.end().plusDays(1)) && sp.previous().end().equals(sp.start().minusDays(1)));
+        var burn = Analytics.burndown(db, sp, today);
+        check("burndown has one point per sprint day and ends at zero", burn.size() == 14 && burn.get(13).ideal() < 0.001);
+        boolean falling = true; double prev = Double.MAX_VALUE;
+        for (var bp : burn) if (bp.actual() != null) { if (bp.actual() > prev + 1e-9) falling = false; prev = bp.actual(); }
+        check("burndown never goes up", falling);
+        check("velocity covers the requested sprints", Analytics.velocity(db, sp, 6).size() == 6);
+
+        // --- Advanced programming: generics, observer, command pattern
+        var perType = Analytics.countBy(db.getTasks(), t -> String.valueOf(t.getType()));
+        check("generic countBy adds up to all tasks", perType.values().stream().mapToLong(Long::longValue).sum() == db.getTasks().size());
+        var perProject = Analytics.sumBy(db.getTasks(), t -> String.valueOf(t.getProject()), Task::getEstimatedMinutes);
+        check("generic sumBy adds up all minutes", perProject.values().stream().mapToInt(Integer::intValue).sum() == db.getTasks().stream().mapToInt(Task::getEstimatedMinutes).sum());
+        java.util.List<String> seen = new java.util.ArrayList<>();
+        Runnable stop = tc.events().subscribe(TaskEvent.StatusChanged.class, e -> seen.add(e.to().getName()));
+        UndoManager undo = new UndoManager();
+        Task qa = tc.search(new TaskFilter()).stream().filter(t -> t.getTitle().startsWith("Update customer address")).findFirst().orElseThrow();
+        LocalDate qaDay = qa.getNextDate(today);
+        Status qaOld = qa.getStatusOn(qaDay, db.todo());
+        undo.run(new ChangeStatusCommand(tc, qa, qaDay, qaOld, db.inProgress(), admin));
+        check("command changes the status", qa.getStatusOn(qaDay, db.todo()).equals(db.inProgress()));
+        check("observer was notified", seen.equals(List.of("In Progress")));
+        undo.undo();
+        check("undo restores the old status", qa.getStatusOn(qaDay, db.todo()).equals(qaOld));
+        undo.redo();
+        check("redo applies it again", qa.getStatusOn(qaDay, db.todo()).equals(db.inProgress()));
+        undo.undo();
+        int heard = seen.size();
+        stop.run();
+        tc.changeStatus(qa, qaDay, db.completed(), admin);
+        check("unsubscribed listener hears nothing more", seen.size() == heard);
+        tc.changeStatus(qa, qaDay, db.todo(), admin);
+        check("a task that was completed and re-opened is not counted as finished", Analytics.completions(db).stream().noneMatch(c -> c.task().equals(qa)));
+
+        // --- Data visualisation: export strategies (run on a background thread)
+        var rows = bankflow.service.export.ExportService.snapshot(db, today);
+        check("snapshot has one row per task", rows.size() == db.getTasks().size());
+        for (var ex : bankflow.service.export.ExportService.EXPORTERS) {
+            Path out = dir.resolve("export." + ex.extension());
+            bankflow.service.export.ExportService.exportAsync(rows, ex, out).get(10, java.util.concurrent.TimeUnit.SECONDS);
+            check("export as " + ex.name() + " writes the file", Files.size(out) > 100);
+        }
+        String csv = Files.readString(dir.resolve("export.csv"));
+        check("CSV has a header and a line per task", csv.lines().count() == rows.size() + 1);
+        String json = Files.readString(dir.resolve("export.json"));
+        check("JSON escapes quotes", json.startsWith("[") && !json.contains("\"\"\""));
+        boolean failed = false;
+        try { bankflow.service.export.ExportService.exportAsync(rows, bankflow.service.export.ExportService.EXPORTERS.get(0), dir.resolve("no/such/folder/x.csv")).get(); }
+        catch (java.util.concurrent.ExecutionException ex) { failed = ex.getCause() instanceof bankflow.service.export.ExportException; }
+        check("a failed export reports an ExportException", failed);
+
         // --- authentication and persistence
         AuthService auth = new AuthService(repo);
         check("login ok", auth.login("admin", "admin123") != null);

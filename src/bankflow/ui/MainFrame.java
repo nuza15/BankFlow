@@ -2,6 +2,7 @@ package bankflow.ui;
 
 import bankflow.AppContext;
 import bankflow.model.Task;
+import bankflow.service.TaskEvent;
 import java.awt.*;
 import java.awt.event.*;
 import java.time.LocalDate;
@@ -18,7 +19,7 @@ import javax.swing.*;
  */
 public class MainFrame extends JFrame {
     private static final String BACKLOG = "Backlog", KANBAN = "Kanban Board", CALENDAR = "Calendar",
-            PROJECTS = "Projects", TEAM = "Team", SETTINGS = "Types & Statuses", DASHBOARD = "Dashboard", MY_TASKS = "My Tasks";
+            PROJECTS = "Projects", TEAM = "Team", SETTINGS = "Types & Statuses", DASHBOARD = "Dashboard", MY_TASKS = "My Tasks", SPRINT = "Sprint", INSIGHTS = "Insights";
 
     private final AppContext ctx;
     private final Runnable onLogout;
@@ -32,6 +33,8 @@ public class MainFrame extends JFrame {
     private final JLabel statusRight = new JLabel();
     private String current = DASHBOARD;
     private LocalDate lastSeenDay = LocalDate.now();
+    private final List<Runnable> unsubscribe = new ArrayList<>();
+    private boolean silent;   // true while Undo/Redo runs, so they show their own message
     private final Preferences prefs = Preferences.userNodeForPackage(MainFrame.class);
 
     public MainFrame(AppContext ctx, Runnable onLogout) { this(ctx, onLogout, null, DASHBOARD); }
@@ -44,16 +47,29 @@ public class MainFrame extends JFrame {
         this.onRebuild = onRebuild;
         ctx.setFrame(this);
         ctx.setToaster(m -> Toast.show(this, m, Toast.Kind.SUCCESS));
+        // Observer pattern: the controller publishes events, this window decides how to show them
+        unsubscribe.add(ctx.events().subscribe(TaskEvent.StatusChanged.class, e -> {
+            boolean quiet = silent;   // read now: the toast is shown later, when Undo/Redo has already finished
+            SwingUtilities.invokeLater(() -> {
+            if (quiet) return;
+            boolean done = e.to().equals(ctx.db().completed());
+            Toast.show(this, "\u201C" + e.task().getTitle() + "\u201D " + (done ? "is done" : "moved to " + e.to().getName()) + "  \u00B7  Ctrl+Z to undo", Toast.Kind.SUCCESS);
+            });
+        }));
+        unsubscribe.add(ctx.events().subscribe(TaskEvent.Created.class, e -> SwingUtilities.invokeLater(() ->
+                Toast.show(this, "Task \u201C" + e.task().getTitle() + "\u201D created", Toast.Kind.SUCCESS))));
         setIconImage(UiUtil.appIcon());
 
         filterBar = new FilterBar(ctx);
         DashboardPanel dashboard = new DashboardPanel(ctx, this::showCard);
         MyTasksPanel myTasks = new MyTasksPanel(ctx);
+        SprintPanel sprint = new SprintPanel(ctx);
+        InsightsPanel insights = new InsightsPanel(ctx);
         BacklogPanel backlog = new BacklogPanel(ctx, filterBar);
         KanbanPanel kanban = new KanbanPanel(ctx, filterBar);
         CalendarPanel calendar = new CalendarPanel(ctx, filterBar);
-        center.add(dashboard, DASHBOARD); center.add(myTasks, MY_TASKS); center.add(backlog, BACKLOG); center.add(kanban, KANBAN); center.add(calendar, CALENDAR);
-        panels.add(dashboard); panels.add(myTasks); panels.add(backlog); panels.add(kanban); panels.add(calendar);
+        center.add(dashboard, DASHBOARD); center.add(myTasks, MY_TASKS); center.add(backlog, BACKLOG); center.add(kanban, KANBAN); center.add(calendar, CALENDAR); center.add(sprint, SPRINT); center.add(insights, INSIGHTS);
+        panels.add(dashboard); panels.add(myTasks); panels.add(backlog); panels.add(kanban); panels.add(calendar); panels.add(sprint); panels.add(insights);
         if (ctx.user().isAdmin()) {
             ProjectsPanel pp = new ProjectsPanel(ctx); TeamPanel tp = new TeamPanel(ctx); SettingsPanel sp = new SettingsPanel(ctx);
             center.add(pp, PROJECTS); center.add(tp, TEAM); center.add(sp, SETTINGS);
@@ -85,10 +101,10 @@ public class MainFrame extends JFrame {
 
     // ------------------------------------------------------------------ construction
     private JPanel buildSidebar() {
-        java.util.Map<String, String> icons = java.util.Map.of(DASHBOARD, "dashboard", MY_TASKS, "check", BACKLOG, "backlog", KANBAN, "kanban", CALENDAR, "calendar",
+        java.util.Map<String, String> icons = java.util.Map.of(DASHBOARD, "dashboard", MY_TASKS, "check", SPRINT, "sprint", INSIGHTS, "insights", BACKLOG, "backlog", KANBAN, "kanban", CALENDAR, "calendar",
                 PROJECTS, "projects", TEAM, "team", SETTINGS, "settings");
         List<String> admin = ctx.user().isAdmin() ? List.of(PROJECTS, TEAM, SETTINGS) : List.of();
-        return new Sidebar(ctx, List.of(DASHBOARD, MY_TASKS, BACKLOG, KANBAN, CALENDAR), admin, icons, navButtons, this::showCard, this::logout,
+        return new Sidebar(ctx, List.of(DASHBOARD, MY_TASKS, BACKLOG, KANBAN, CALENDAR), List.of(SPRINT, INSIGHTS), admin, icons, navButtons, this::showCard, this::logout,
                 this::openPalette, this::toggleTheme);
     }
 
@@ -114,9 +130,16 @@ public class MainFrame extends JFrame {
         file.add(item("Exit", KeyStroke.getKeyStroke(KeyEvent.VK_Q, mask), this::exit));
         bar.add(file);
 
+        JMenu edit = new JMenu("Edit"); edit.setMnemonic('E');
+        edit.add(item("Undo", KeyStroke.getKeyStroke(KeyEvent.VK_Z, mask), this::undo));
+        edit.add(item("Redo", KeyStroke.getKeyStroke(KeyEvent.VK_Y, mask), this::redo));
+        bar.add(edit);
+
         JMenu view = new JMenu("View"); view.setMnemonic('V');
         view.add(item(DASHBOARD, KeyStroke.getKeyStroke(KeyEvent.VK_0, mask), () -> showCard(DASHBOARD)));
         view.add(item(MY_TASKS, KeyStroke.getKeyStroke(KeyEvent.VK_9, mask), () -> showCard(MY_TASKS)));
+        view.add(item(SPRINT, KeyStroke.getKeyStroke(KeyEvent.VK_7, mask), () -> showCard(SPRINT)));
+        view.add(item(INSIGHTS, KeyStroke.getKeyStroke(KeyEvent.VK_8, mask), () -> showCard(INSIGHTS)));
         view.add(item(BACKLOG, KeyStroke.getKeyStroke(KeyEvent.VK_1, mask), () -> showCard(BACKLOG)));
         view.add(item(KANBAN, KeyStroke.getKeyStroke(KeyEvent.VK_2, mask), () -> showCard(KANBAN)));
         view.add(item(CALENDAR, KeyStroke.getKeyStroke(KeyEvent.VK_3, mask), () -> showCard(CALENDAR)));
@@ -225,6 +248,35 @@ public class MainFrame extends JFrame {
         updateStatusBar(n + " task(s) rescheduled to tomorrow with a higher priority.");
     }
 
+    // ------------------------------------------------------------------ undo / redo
+    private void undo() {
+        silent = true;
+        try {
+            String what = ctx.undo().undo();
+            refreshAll();
+            Toast.show(this, what == null ? "Nothing to undo" : "Undone: " + what, what == null ? Toast.Kind.INFO : Toast.Kind.SUCCESS);
+        } catch (RuntimeException ex) {
+            UiUtil.showError(this, ex);
+        } finally { silent = false; }
+    }
+
+    private void redo() {
+        silent = true;
+        try {
+            String what = ctx.undo().redo();
+            refreshAll();
+            Toast.show(this, what == null ? "Nothing to redo" : "Redone: " + what, what == null ? Toast.Kind.INFO : Toast.Kind.SUCCESS);
+        } catch (RuntimeException ex) {
+            UiUtil.showError(this, ex);
+        } finally { silent = false; }
+    }
+
+    @Override public void dispose() {
+        unsubscribe.forEach(Runnable::run);
+        unsubscribe.clear();
+        super.dispose();
+    }
+
     // ------------------------------------------------------------------ palette and theme
     private void toggleTheme() {
         Theme.setDark(!Theme.isDark());
@@ -239,6 +291,10 @@ public class MainFrame extends JFrame {
         cmds.add(new CommandPalette.Command("New task", "Ctrl+N", "Action", () -> TaskActions.open(ctx, null, LocalDate.now())));
         cmds.add(new CommandPalette.Command("Go to Dashboard", "Overview", "Go to", () -> showCard(DASHBOARD)));
         cmds.add(new CommandPalette.Command("Go to My Tasks", "Only yours", "Go to", () -> showCard(MY_TASKS)));
+        cmds.add(new CommandPalette.Command("Go to Sprint", "Burndown and velocity", "Go to", () -> showCard(SPRINT)));
+        cmds.add(new CommandPalette.Command("Go to Insights", "Charts and exports", "Go to", () -> showCard(INSIGHTS)));
+        cmds.add(new CommandPalette.Command("Undo", "Ctrl+Z", "Action", this::undo));
+        cmds.add(new CommandPalette.Command("Redo", "Ctrl+Y", "Action", this::redo));
         cmds.add(new CommandPalette.Command("Go to Backlog", "All tasks", "Go to", () -> showCard(BACKLOG)));
         cmds.add(new CommandPalette.Command("Go to Kanban Board", "Today's board", "Go to", () -> showCard(KANBAN)));
         cmds.add(new CommandPalette.Command("Go to Calendar", "Day, week, month", "Go to", () -> showCard(CALENDAR)));
@@ -258,7 +314,7 @@ public class MainFrame extends JFrame {
     private void showShortcuts() {
         String mod = System.getProperty("os.name").toLowerCase().contains("mac") ? "Cmd" : "Ctrl";
         JOptionPane.showMessageDialog(this,
-                mod + "+N  New task     " + mod + "+K  Command palette     " + mod + "+Shift+D  Dark / light theme\n" + mod + "+0 / 1 / 2 / 3  Dashboard / Backlog / Kanban / Calendar\n" + mod + "+4 / 5 / 6  Projects / Team / Types (admin)\n"
+                mod + "+N  New task     " + mod + "+K  Command palette     " + mod + "+Shift+D  Dark / light theme\n" + mod + "+0 / 9 / 1 / 2 / 3  Dashboard / My Tasks / Backlog / Kanban / Calendar     " + mod + "+7 / 8  Sprint / Insights\n" + mod + "+Z / Y  Undo / redo the last status change or reschedule\n" + mod + "+4 / 5 / 6  Projects / Team / Types (admin)\n"
                         + mod + "+F  Search     F5  Reload data from the database\n" + mod + "+Left / Right  Previous / next day (Kanban) or period (Calendar)\n"
                         + mod + "+T  Today     Enter / Delete in the Backlog  Edit / delete the selected task\n"
                         + "Drag a card to another column to change its status; drag a task in the Calendar to reschedule it.\n"

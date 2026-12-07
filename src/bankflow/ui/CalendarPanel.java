@@ -222,7 +222,7 @@ public class CalendarPanel extends JPanel implements Refreshable {
                 if (r == 2 || r == JOptionPane.CLOSED_OPTION) return;
                 occurrenceOnly = r == 0;
             }
-            ctx.tasks().reschedule(t, p.day(), to, occurrenceOnly, ctx.user());
+            ctx.undo().run(new bankflow.service.RescheduleCommand(ctx.tasks(), t, p.day(), to, occurrenceOnly, ctx.user()));
             ctx.refreshAll();
         } catch (RuntimeException ex) {
             UiUtil.showError(this, ex);

@@ -28,6 +28,12 @@ Build from source (needs a JDK 17+): `./build.sh` (Windows: `build.bat`).
 File > Project Structure > Libraries > + > Java, then run `src/bankflow/App.java` (the working directory must be the project folder,
 which is the default, so that `bankflow.properties` is found).
 
+## School subjects
+
+`docs/SUBJECTS.md` shows where the criteria of Software Engineering, Advanced Programming Techniques, Agile Software Development and
+Data and Information Visualization Systems are met in the project. `docs/AGILE.md` has the backlog, user stories, Definition of Done and retrospective.
+Diagrams: `docs/diagrams/`.
+
 ## Reset the data
 
 Login not working or want a clean start? Run `reset.bat` (Windows) or `./reset.sh`. It asks for confirmation, wipes the
@@ -63,6 +69,9 @@ file or MySQL tables and recreates the demo accounts and tasks. (Same as `java -
 
 Custom theme on top of the JDK's Nimbus look and feel (still no libraries, no image files; everything is drawn in code):
 
+- **Sprint** page (two-week sprints, burndown chart, velocity, sprint backlog) and **Insights** page (throughput line chart, activity heat map,
+  workload bars, effort per project, hover tooltips) with **Export** to CSV / JSON / Markdown / PNG.
+- **Undo / redo** (Ctrl+Z / Ctrl+Y) for status changes and rescheduling.
 - **My Tasks** page for every user: only the tasks assigned to them, grouped (Overdue / Today / Tomorrow / Next 7 days / Later),
   each with a **Done** button. Team members land here after login.
 - **Done button** on Kanban cards, in My Tasks and in the right-click menu: the task is completed and disappears from the board,
@@ -106,7 +115,8 @@ Business rules without a database:
 
     ./build.sh && java -cp out bankflow.SelfTest
 
-27 console checks of the business rules (escalation, recurring occurrences, catch-up, permissions, filters, login, persistence).
+54 console checks of the business rules (escalation, recurring occurrences, catch-up, permissions, filters, login, persistence, Done / My Tasks,
+sprints and burndown, undo / redo, event bus, generic analytics, exports).
 
 ## Progress
 | Week | Content |

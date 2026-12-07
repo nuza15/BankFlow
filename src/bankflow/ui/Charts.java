@@ -198,4 +198,288 @@ public final class Charts {
             g2.dispose();
         }
     }
+
+    // ------------------------------------------------------------------ line chart (with hover tooltip)
+    /** One line of a {@link LineChart}. A null value leaves a gap (for days that have not happened yet). */
+    public record Series(String name, List<Double> values, Color color, boolean dashed) { }
+
+    public static class LineChart extends Animated {
+        private final List<String> xLabels;
+        private final List<Series> series;
+        private final String unit;
+        private int hover = -1;
+
+        public LineChart(List<String> xLabels, List<Series> series, String unit) {
+            this.xLabels = xLabels; this.series = series; this.unit = unit;
+            ToolTipManager.sharedInstance().registerComponent(this);
+            addMouseMotionListener(new java.awt.event.MouseMotionAdapter() {
+                @Override public void mouseMoved(java.awt.event.MouseEvent e) { int i = indexAt(e.getX()); if (i != hover) { hover = i; repaint(); } }
+            });
+            addMouseListener(new java.awt.event.MouseAdapter() {
+                @Override public void mouseExited(java.awt.event.MouseEvent e) { hover = -1; repaint(); }
+            });
+        }
+
+        @Override public Dimension getPreferredSize() { return new Dimension(420, 230); }
+
+        private static final int LEFT = 34, RIGHT = 12, TOP = 30, BOTTOM = 26;
+
+        private double yMax() {
+            double m = 1;
+            for (Series s : series) for (Double v : s.values()) if (v != null) m = Math.max(m, v);
+            double unit = m <= 16 ? 1 : m <= 40 ? 2 : m <= 100 ? 5 : 10;   // four grid lines that always fall on whole numbers
+            return Math.max(4 * unit, Math.ceil(m / (4 * unit)) * 4 * unit);
+        }
+
+        private int xOf(int i) {
+            int n = Math.max(2, xLabels.size());
+            return LEFT + (int) ((getWidth() - LEFT - RIGHT) * (i / (double) (n - 1)));
+        }
+
+        private int indexAt(int mx) {
+            int best = -1, bestD = Integer.MAX_VALUE;
+            for (int i = 0; i < xLabels.size(); i++) { int d = Math.abs(xOf(i) - mx); if (d < bestD) { bestD = d; best = i; } }
+            return bestD <= Math.max(14, (getWidth() - LEFT - RIGHT) / Math.max(1, xLabels.size()) ) ? best : -1;
+        }
+
+        @Override public String getToolTipText(java.awt.event.MouseEvent e) {
+            int i = indexAt(e.getX());
+            if (i < 0) return null;
+            StringBuilder sb = new StringBuilder("<html><b>").append(xLabels.get(i)).append("</b>");
+            for (Series s : series) {
+                Double v = i < s.values().size() ? s.values().get(i) : null;
+                if (v != null) sb.append("<br>").append(s.name()).append(": ").append(fmt(v)).append(unit.isEmpty() ? "" : " " + unit);
+            }
+            return sb.append("</html>").toString();
+        }
+
+        private static String fmt(double v) { return Math.abs(v - Math.rint(v)) < 0.05 ? String.valueOf((int) Math.rint(v)) : String.format("%.1f", v); }
+
+        @Override protected void paintComponent(Graphics g) {
+            Graphics2D g2 = aa(g);
+            int w = getWidth(), h = getHeight();
+            int plotH = h - TOP - BOTTOM, plotW = w - LEFT - RIGHT;
+            double max = yMax();
+            // legend
+            int lx = LEFT;
+            g2.setFont(Theme.font(Font.PLAIN, 11.5f));
+            for (Series s : series) {
+                g2.setColor(s.color());
+                g2.setStroke(new BasicStroke(2.2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND, 1f, s.dashed() ? new float[]{5, 4} : null, 0));
+                g2.drawLine(lx, 12, lx + 18, 12);
+                g2.setColor(Theme.MUTED);
+                g2.drawString(s.name(), lx + 24, 16);
+                lx += 24 + g2.getFontMetrics().stringWidth(s.name()) + 18;
+            }
+            // grid and y labels
+            g2.setStroke(new BasicStroke(1f));
+            for (int i = 0; i <= 4; i++) {
+                int yy = TOP + plotH * i / 4;
+                g2.setColor(Theme.BORDER);
+                g2.drawLine(LEFT, yy, w - RIGHT, yy);
+                g2.setColor(Theme.MUTED);
+                g2.setFont(Theme.font(Font.PLAIN, 10.5f));
+                String l = fmt(max * (4 - i) / 4);
+                g2.drawString(l, LEFT - 6 - g2.getFontMetrics().stringWidth(l), yy + 4);
+            }
+            // x labels (every k-th so they never overlap)
+            int every = Math.max(1, (int) Math.ceil(xLabels.size() / Math.max(1.0, plotW / 56.0)));
+            g2.setColor(Theme.MUTED);
+            for (int i = 0; i < xLabels.size(); i += every) {
+                String l = xLabels.get(i);
+                g2.drawString(l, xOf(i) - g2.getFontMetrics().stringWidth(l) / 2, h - 8);
+            }
+            // lines, revealed from left to right while animating
+            Shape oldClip = g2.getClip();
+            g2.setClip(new Rectangle(0, 0, LEFT + (int) (plotW * progress) + 4, h));
+            boolean first = true;
+            for (Series s : series) {
+                java.awt.geom.Path2D.Float path = new java.awt.geom.Path2D.Float();
+                boolean started = false;
+                int lastX = 0, firstX = 0;
+                for (int i = 0; i < s.values().size(); i++) {
+                    Double v = s.values().get(i);
+                    if (v == null) continue;
+                    float px = xOf(i), py = (float) (TOP + plotH - plotH * v / max);
+                    if (!started) { path.moveTo(px, py); started = true; firstX = (int) px; } else path.lineTo(px, py);
+                    lastX = (int) px;
+                }
+                if (!started) continue;
+                if (first && !s.dashed()) {
+                    java.awt.geom.Path2D.Float area = new java.awt.geom.Path2D.Float(path);
+                    area.lineTo(lastX, TOP + plotH); area.lineTo(firstX, TOP + plotH); area.closePath();
+                    g2.setPaint(new GradientPaint(0, TOP, new Color(s.color().getRed(), s.color().getGreen(), s.color().getBlue(), 70), 0, TOP + plotH, new Color(s.color().getRed(), s.color().getGreen(), s.color().getBlue(), 0)));
+                    g2.fill(area);
+                }
+                g2.setColor(s.color());
+                g2.setStroke(new BasicStroke(2.4f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND, 1f, s.dashed() ? new float[]{6, 5} : null, 0));
+                g2.draw(path);
+                first = false;
+            }
+            g2.setClip(oldClip);
+            // hover marker
+            if (hover >= 0 && progress >= 1f) {
+                int hx = xOf(hover);
+                g2.setColor(Theme.BORDER);
+                g2.setStroke(new BasicStroke(1f));
+                g2.drawLine(hx, TOP, hx, TOP + plotH);
+                for (Series s : series) {
+                    Double v = hover < s.values().size() ? s.values().get(hover) : null;
+                    if (v == null) continue;
+                    int py = (int) (TOP + plotH - plotH * v / max);
+                    g2.setColor(Theme.CARD);
+                    g2.fillOval(hx - 5, py - 5, 10, 10);
+                    g2.setColor(s.color());
+                    g2.setStroke(new BasicStroke(2.2f));
+                    g2.drawOval(hx - 5, py - 5, 10, 10);
+                }
+            }
+            g2.dispose();
+        }
+    }
+
+    // ------------------------------------------------------------------ heat map (weeks x weekdays)
+    public static class Heatmap extends Animated {
+        private final int[][] values;           // [row][column]
+        private final List<String> rowLabels, colLabels;
+        private final java.util.function.BiFunction<Integer, Integer, String> tip;
+        private final int max;
+        private static final int LEFT = 34, TOP = 18, GAP = 4;
+
+        public Heatmap(int[][] values, List<String> rowLabels, List<String> colLabels, java.util.function.BiFunction<Integer, Integer, String> tip) {
+            this.values = values; this.rowLabels = rowLabels; this.colLabels = colLabels; this.tip = tip;
+            int m = 1;
+            for (int[] r : values) for (int v : r) m = Math.max(m, v);
+            this.max = m;
+            ToolTipManager.sharedInstance().registerComponent(this);
+        }
+
+        @Override public Dimension getPreferredSize() { return new Dimension(420, 7 * 22 + TOP + 34); }
+
+        private int cell() {
+            int cols = colLabels.size(), rows = rowLabels.size();
+            int byW = (getWidth() - LEFT) / Math.max(1, cols) - GAP;
+            int byH = (getHeight() - TOP - 30) / Math.max(1, rows) - GAP;
+            return Math.max(8, Math.min(26, Math.min(byW, byH)));
+        }
+
+        @Override public String getToolTipText(java.awt.event.MouseEvent e) {
+            int c = cell();
+            int col = (e.getX() - LEFT) / (c + GAP), row = (e.getY() - TOP) / (c + GAP);
+            if (e.getX() < LEFT || e.getY() < TOP || col < 0 || col >= colLabels.size() || row < 0 || row >= rowLabels.size()) return null;
+            if ((e.getX() - LEFT) % (c + GAP) >= c || (e.getY() - TOP) % (c + GAP) >= c) return null;
+            return tip.apply(row, col);
+        }
+
+        private Color shade(int v) {
+            if (v <= 0) return Theme.isDark() ? new Color(0x1A2740) : new Color(0xE6ECF1);
+            double f = Math.min(1.0, 0.28 + 0.72 * v / max);
+            Color base = Theme.ACCENT;
+            Color bg = Theme.CARD;
+            return new Color((int) (bg.getRed() + (base.getRed() - bg.getRed()) * f), (int) (bg.getGreen() + (base.getGreen() - bg.getGreen()) * f), (int) (bg.getBlue() + (base.getBlue() - bg.getBlue()) * f));
+        }
+
+        @Override protected void paintComponent(Graphics g) {
+            Graphics2D g2 = aa(g);
+            int c = cell();
+            g2.setFont(Theme.font(Font.PLAIN, 10.5f));
+            for (int r = 0; r < rowLabels.size(); r++) {
+                g2.setColor(Theme.MUTED);
+                g2.drawString(rowLabels.get(r), 0, TOP + r * (c + GAP) + c / 2 + 4);
+            }
+            int every = Math.max(1, (int) Math.ceil(40.0 / (c + GAP)));
+            for (int col = 0; col < colLabels.size(); col++) {
+                if (col % every == 0) { g2.setColor(Theme.MUTED); g2.drawString(colLabels.get(col), LEFT + col * (c + GAP), 11); }
+                for (int r = 0; r < rowLabels.size(); r++) {
+                    int v = values[r][col];
+                    if (v < 0) continue;   // day that does not exist (before the first or after the last date)
+                    g2.setColor(shade((int) (v * progress)));
+                    g2.fillRoundRect(LEFT + col * (c + GAP), TOP + r * (c + GAP), c, c, 6, 6);
+                }
+            }
+            // legend
+            int ly = TOP + rowLabels.size() * (c + GAP) + 6;
+            int lx = getWidth() - 5 * 16 - 70;
+            g2.setColor(Theme.MUTED);
+            g2.drawString("Less", lx, ly + 11);
+            int x = lx + 30;
+            for (int i = 0; i < 5; i++) { g2.setColor(shade(i == 0 ? 0 : (int) Math.ceil(max * i / 4.0))); g2.fillRoundRect(x + i * 16, ly, 12, 12, 4, 4); }
+            g2.setColor(Theme.MUTED);
+            g2.drawString("More", x + 5 * 16 + 4, ly + 11);
+            g2.dispose();
+        }
+    }
+
+    // ------------------------------------------------------------------ stacked horizontal bars
+    public record StackRow(String label, List<Slice> parts) { }
+
+    public static class StackedBars extends Animated {
+        private final List<StackRow> rows;
+        private static final int LABEL_W = 120, ROW_H = 34, TOP = 22;
+
+        public StackedBars(List<StackRow> rows) {
+            this.rows = rows;
+            ToolTipManager.sharedInstance().registerComponent(this);
+        }
+
+        @Override public Dimension getPreferredSize() { return new Dimension(420, TOP + rows.size() * ROW_H + 6); }
+
+        private double maxTotal() { return Math.max(1, rows.stream().mapToDouble(r -> r.parts().stream().mapToDouble(Slice::value).sum()).max().orElse(1)); }
+
+        @Override public String getToolTipText(java.awt.event.MouseEvent e) {
+            int r = (e.getY() - TOP) / ROW_H;
+            if (r < 0 || r >= rows.size() || e.getX() < LABEL_W) return null;
+            double scale = (getWidth() - LABEL_W - 8) / maxTotal();
+            double x = LABEL_W;
+            for (Slice p : rows.get(r).parts()) {
+                double wd = p.value() * scale;
+                if (e.getX() >= x && e.getX() < x + wd) return "<html><b>" + rows.get(r).label() + "</b><br>" + p.label() + ": " + (int) p.value() + "</html>";
+                x += wd;
+            }
+            return null;
+        }
+
+        @Override protected void paintComponent(Graphics g) {
+            Graphics2D g2 = aa(g);
+            double scale = (getWidth() - LABEL_W - 8) / maxTotal() * progress;
+            if (!rows.isEmpty()) {
+                int lx = LABEL_W;
+                g2.setFont(Theme.font(Font.PLAIN, 11.5f));
+                for (Slice p : rows.get(0).parts()) {
+                    g2.setColor(p.color());
+                    g2.fillRoundRect(lx, 4, 10, 10, 4, 4);
+                    g2.setColor(Theme.MUTED);
+                    g2.drawString(p.label(), lx + 16, 14);
+                    lx += 16 + g2.getFontMetrics().stringWidth(p.label()) + 18;
+                }
+            }
+            int y = TOP;
+            for (StackRow r : rows) {
+                g2.setColor(Theme.TEXT);
+                g2.setFont(Theme.font(Font.PLAIN, 12.5f));
+                String name = r.label();
+                FontMetrics fm = g2.getFontMetrics();
+                while (fm.stringWidth(name) > LABEL_W - 10 && name.length() > 3) name = name.substring(0, name.length() - 2);
+                if (!name.equals(r.label())) name += "\u2026";
+                g2.drawString(name, 0, y + 20);
+                double x = LABEL_W;
+                for (int i = 0; i < r.parts().size(); i++) {
+                    Slice p = r.parts().get(i);
+                    double wd = p.value() * scale;
+                    if (wd <= 0) continue;
+                    g2.setColor(p.color());
+                    g2.fill(new RoundRectangle2D.Double(x, y + 6, Math.max(wd - 2, 2), 20, 7, 7));
+                    if (wd > 22 && progress > 0.8f) {
+                        g2.setColor(Color.WHITE);
+                        g2.setFont(Theme.font(Font.BOLD, 11f));
+                        String v = String.valueOf((int) p.value());
+                        g2.drawString(v, (int) (x + (wd - 2 - g2.getFontMetrics().stringWidth(v)) / 2), y + 20);
+                    }
+                    x += wd;
+                }
+                y += ROW_H;
+            }
+            g2.dispose();
+        }
+    }
 }
