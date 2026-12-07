@@ -18,7 +18,7 @@ import javax.swing.*;
  */
 public class MainFrame extends JFrame {
     private static final String BACKLOG = "Backlog", KANBAN = "Kanban Board", CALENDAR = "Calendar",
-            PROJECTS = "Projects", TEAM = "Team", SETTINGS = "Types & Statuses", DASHBOARD = "Dashboard";
+            PROJECTS = "Projects", TEAM = "Team", SETTINGS = "Types & Statuses", DASHBOARD = "Dashboard", MY_TASKS = "My Tasks";
 
     private final AppContext ctx;
     private final Runnable onLogout;
@@ -48,11 +48,12 @@ public class MainFrame extends JFrame {
 
         filterBar = new FilterBar(ctx);
         DashboardPanel dashboard = new DashboardPanel(ctx, this::showCard);
+        MyTasksPanel myTasks = new MyTasksPanel(ctx);
         BacklogPanel backlog = new BacklogPanel(ctx, filterBar);
         KanbanPanel kanban = new KanbanPanel(ctx, filterBar);
         CalendarPanel calendar = new CalendarPanel(ctx, filterBar);
-        center.add(dashboard, DASHBOARD); center.add(backlog, BACKLOG); center.add(kanban, KANBAN); center.add(calendar, CALENDAR);
-        panels.add(dashboard); panels.add(backlog); panels.add(kanban); panels.add(calendar);
+        center.add(dashboard, DASHBOARD); center.add(myTasks, MY_TASKS); center.add(backlog, BACKLOG); center.add(kanban, KANBAN); center.add(calendar, CALENDAR);
+        panels.add(dashboard); panels.add(myTasks); panels.add(backlog); panels.add(kanban); panels.add(calendar);
         if (ctx.user().isAdmin()) {
             ProjectsPanel pp = new ProjectsPanel(ctx); TeamPanel tp = new TeamPanel(ctx); SettingsPanel sp = new SettingsPanel(ctx);
             center.add(pp, PROJECTS); center.add(tp, TEAM); center.add(sp, SETTINGS);
@@ -84,10 +85,10 @@ public class MainFrame extends JFrame {
 
     // ------------------------------------------------------------------ construction
     private JPanel buildSidebar() {
-        java.util.Map<String, String> icons = java.util.Map.of(DASHBOARD, "dashboard", BACKLOG, "backlog", KANBAN, "kanban", CALENDAR, "calendar",
+        java.util.Map<String, String> icons = java.util.Map.of(DASHBOARD, "dashboard", MY_TASKS, "check", BACKLOG, "backlog", KANBAN, "kanban", CALENDAR, "calendar",
                 PROJECTS, "projects", TEAM, "team", SETTINGS, "settings");
         List<String> admin = ctx.user().isAdmin() ? List.of(PROJECTS, TEAM, SETTINGS) : List.of();
-        return new Sidebar(ctx, List.of(DASHBOARD, BACKLOG, KANBAN, CALENDAR), admin, icons, navButtons, this::showCard, this::logout,
+        return new Sidebar(ctx, List.of(DASHBOARD, MY_TASKS, BACKLOG, KANBAN, CALENDAR), admin, icons, navButtons, this::showCard, this::logout,
                 this::openPalette, this::toggleTheme);
     }
 
@@ -115,6 +116,7 @@ public class MainFrame extends JFrame {
 
         JMenu view = new JMenu("View"); view.setMnemonic('V');
         view.add(item(DASHBOARD, KeyStroke.getKeyStroke(KeyEvent.VK_0, mask), () -> showCard(DASHBOARD)));
+        view.add(item(MY_TASKS, KeyStroke.getKeyStroke(KeyEvent.VK_9, mask), () -> showCard(MY_TASKS)));
         view.add(item(BACKLOG, KeyStroke.getKeyStroke(KeyEvent.VK_1, mask), () -> showCard(BACKLOG)));
         view.add(item(KANBAN, KeyStroke.getKeyStroke(KeyEvent.VK_2, mask), () -> showCard(KANBAN)));
         view.add(item(CALENDAR, KeyStroke.getKeyStroke(KeyEvent.VK_3, mask), () -> showCard(CALENDAR)));
@@ -236,6 +238,7 @@ public class MainFrame extends JFrame {
         List<CommandPalette.Command> cmds = new ArrayList<>();
         cmds.add(new CommandPalette.Command("New task", "Ctrl+N", "Action", () -> TaskActions.open(ctx, null, LocalDate.now())));
         cmds.add(new CommandPalette.Command("Go to Dashboard", "Overview", "Go to", () -> showCard(DASHBOARD)));
+        cmds.add(new CommandPalette.Command("Go to My Tasks", "Only yours", "Go to", () -> showCard(MY_TASKS)));
         cmds.add(new CommandPalette.Command("Go to Backlog", "All tasks", "Go to", () -> showCard(BACKLOG)));
         cmds.add(new CommandPalette.Command("Go to Kanban Board", "Today's board", "Go to", () -> showCard(KANBAN)));
         cmds.add(new CommandPalette.Command("Go to Calendar", "Day, week, month", "Go to", () -> showCard(CALENDAR)));

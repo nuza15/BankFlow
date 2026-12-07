@@ -69,6 +69,9 @@ public class TaskController {
         repository.flush();
     }
 
+    /** Marks the occurrence on {@code day} as done (status Completed). */
+    public void markDone(Task t, LocalDate day, TeamMember by) { changeStatus(t, day, db.completed(), by); }
+
     public void reschedule(Task t, LocalDate from, LocalDate to, boolean occurrenceOnly, TeamMember by) {
         requireManage(t, by);
         if (from.equals(to)) return;
@@ -87,14 +90,19 @@ public class TaskController {
 
     // ------------------------------------------------------------------ queries
     public List<Task> tasksOn(LocalDate day, TaskFilter f) {
+        Status todo = db.todo(), completed = db.completed();
         return repository.findByDate(day).stream().filter(f::matches)
+                .filter(t -> !f.isHideCompleted() || !t.getStatusOn(day, todo).equals(completed))
                 .sorted(Comparator.comparing(Task::getPriority).reversed().thenComparing(Task::getTitle))
                 .collect(Collectors.toList());
     }
 
     public List<Task> search(TaskFilter f) {
         LocalDate today = LocalDate.now();
+        Status completed = db.completed();
         return repository.findAll().stream().filter(f::matches)
+                // a finished one-time task leaves the lists; a recurring series stays (only single days are finished)
+                .filter(t -> !f.isHideCompleted() || t.isRecurring() || !completed.equals(t.getStatus()))
                 .sorted(Comparator.comparing((Task t) -> t.getNextDate(today)).thenComparing(Comparator.comparing(Task::getPriority).reversed()))
                 .collect(Collectors.toList());
     }

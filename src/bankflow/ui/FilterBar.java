@@ -14,6 +14,7 @@ public class FilterBar extends JPanel {
     private final AppContext ctx;
     private final Widgets.SearchField search = new Widgets.SearchField(16, "Search tasks...  (Ctrl+F)");
     private final Widgets.AppToggle mine = new Widgets.AppToggle("My tasks", false);
+    private final Widgets.AppToggle showDone = new Widgets.AppToggle("Show completed", false);
     private final JComboBox<Object> assignee = new JComboBox<>();
     private final JComboBox<Object> project = new JComboBox<>();
     private final JComboBox<Object> priority = new JComboBox<>();
@@ -27,7 +28,8 @@ public class FilterBar extends JPanel {
         setBackground(Theme.CARD);
         setBorder(new MatteBorder(0, 0, 1, 0, Theme.BORDER));
         search.setToolTipText("Search in title, description, project, type and assignees");
-        add(search); add(mine);
+        showDone.setToolTipText("Finished tasks are hidden. Turn this on to see them again.");
+        add(search); add(mine); add(showDone);
         for (JComboBox<Object> c : java.util.List.of(assignee, project, priority, type)) {
             Widgets.styleCombo(c);
             c.setPreferredSize(new Dimension(c == assignee ? 168 : 146, 34));
@@ -42,6 +44,7 @@ public class FilterBar extends JPanel {
             public void changedUpdate(DocumentEvent e) { fire(); }
         });
         mine.addActionListener(e -> fire());
+        showDone.addActionListener(e -> fire());
         for (JComboBox<Object> c : java.util.List.of(assignee, project, priority, type)) c.addActionListener(e -> fire());
         reload();
     }
@@ -53,7 +56,7 @@ public class FilterBar extends JPanel {
 
     private void clear() {
         adjusting = true;
-        search.setText(""); mine.setSelected(false);
+        search.setText(""); mine.setSelected(false); showDone.setSelected(false);
         for (JComboBox<Object> c : java.util.List.of(assignee, project, priority, type)) c.setSelectedIndex(0);
         adjusting = false;
         onChange.run();
@@ -87,6 +90,7 @@ public class FilterBar extends JPanel {
         f.setKeyword(search.getText());
         f.setOnlyMine(mine.isSelected());
         f.setCurrentUser(ctx.user());
+        f.setHideCompleted(!showDone.isSelected());
         f.setAssignee(pick(assignee, TeamMember.class));
         f.setProject(pick(project, Project.class));
         f.setPriority(pick(priority, Priority.class));

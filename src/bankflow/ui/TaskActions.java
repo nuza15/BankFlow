@@ -31,6 +31,23 @@ public final class TaskActions {
         }
     }
 
+    /** The "Done" button: completes the task for that day. Finished tasks are hidden unless "Show completed" is on. */
+    public static void markDone(AppContext ctx, Component parent, Task t, LocalDate day) {
+        try {
+            if (t.hasOpenSubtasks()) {
+                int r = JOptionPane.showConfirmDialog(parent, "This task still has open subtasks. Mark it as done anyway?",
+                        "Open subtasks", JOptionPane.OK_CANCEL_OPTION, JOptionPane.QUESTION_MESSAGE);
+                if (r != JOptionPane.OK_OPTION) return;
+            }
+            ctx.tasks().markDone(t, day, ctx.user());
+            ctx.refreshAll();
+            ctx.toast("\u201C" + t.getTitle() + "\u201D is done. Turn on \u201CShow completed\u201D to see finished tasks.");
+        } catch (RuntimeException ex) {
+            UiUtil.showError(parent, ex);
+            ctx.refreshAll();
+        }
+    }
+
     public static void delete(AppContext ctx, Component parent, Task t) {
         int r = JOptionPane.showConfirmDialog(parent, "Delete the task \"" + t.getTitle() + "\"? This cannot be undone.",
                 "Delete task", JOptionPane.OK_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE);
@@ -49,6 +66,11 @@ public final class TaskActions {
         JMenuItem open = new JMenuItem(can ? "Open / Edit..." : "Open...");
         open.addActionListener(e -> open(ctx, t, day));
         m.add(open);
+        boolean isDone = t.getStatusOn(day, ctx.db().todo()).equals(ctx.db().completed());
+        JMenuItem done = new JMenuItem("Mark as done");
+        done.setEnabled(can && !isDone);
+        done.addActionListener(e -> markDone(ctx, parent, t, day));
+        m.add(done);
         JMenu move = new JMenu("Move to status");
         move.setEnabled(can);
         Status current = t.getStatusOn(day, ctx.db().todo());

@@ -94,7 +94,7 @@ public class App {
         TeamMember user = LoginDialog.show(ctx);
         if (user == null) System.exit(0);
         ctx.setUser(user);
-        MainFrame frame = openMain(ctx, "Dashboard");
+        MainFrame frame = openMain(ctx, user.isAdmin() ? "Dashboard" : "My Tasks");   // members start on their own list
         if (rescheduled > 0)
             JOptionPane.showMessageDialog(frame, rescheduled + " unfinished task(s) from earlier days were moved forward and their priority was raised.",
                     "End-of-day rescheduling", JOptionPane.INFORMATION_MESSAGE);

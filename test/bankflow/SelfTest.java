@@ -103,6 +103,21 @@ public class SelfTest {
         f = new TaskFilter(); f.setKeyword("kyc"); f.setCurrentUser(nino); f.setOnlyMine(true);
         check("keyword + my tasks filter", tc.search(f).stream().allMatch(t -> t.getAssignees().contains(nino)) && !tc.search(f).isEmpty());
 
+        // --- "Done" hides a finished task; the filter can bring it back
+        Task kyc = tc.search(new TaskFilter()).stream().filter(t -> t.getTitle().startsWith("Verify KYC")).findFirst().orElseThrow();
+        LocalDate kycDay = kyc.getNextDate(today);
+        TaskFilter hide = new TaskFilter(); hide.setHideCompleted(true);
+        check("task is listed before it is done", tc.tasksOn(kycDay, hide).contains(kyc));
+        boolean blocked = false;
+        try { tc.markDone(kyc, kycDay, luka); } catch (SecurityException ex) { blocked = true; }
+        check("a member cannot finish someone else's task", blocked);
+        tc.markDone(kyc, kycDay, nino);
+        check("done task has status Completed", kyc.getStatusOn(kycDay, db.todo()).equals(db.completed()));
+        check("done task disappears from the board and backlog", !tc.tasksOn(kycDay, hide).contains(kyc) && !tc.search(hide).contains(kyc));
+        check("done task is still there when completed are shown", tc.tasksOn(kycDay, new TaskFilter()).contains(kyc) && tc.search(new TaskFilter()).contains(kyc));
+        TaskFilter onlyNino = new TaskFilter(); onlyNino.setOnlyMine(true); onlyNino.setCurrentUser(nino);
+        check("my tasks only contains tasks assigned to me", tc.search(onlyNino).stream().allMatch(t -> t.getAssignees().contains(nino)));
+
         // --- authentication and persistence
         AuthService auth = new AuthService(repo);
         check("login ok", auth.login("admin", "admin123") != null);

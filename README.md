@@ -63,6 +63,10 @@ file or MySQL tables and recreates the demo accounts and tasks. (Same as `java -
 
 Custom theme on top of the JDK's Nimbus look and feel (still no libraries, no image files; everything is drawn in code):
 
+- **My Tasks** page for every user: only the tasks assigned to them, grouped (Overdue / Today / Tomorrow / Next 7 days / Later),
+  each with a **Done** button. Team members land here after login.
+- **Done button** on Kanban cards, in My Tasks and in the right-click menu: the task is completed and disappears from the board,
+  calendar and backlog. The **Show completed** switch in the filter bar (or on My Tasks) brings finished tasks back.
 - **Dashboard** as the start screen: KPI cards, animated status donut, 7-day workload chart, per-member load bars,
   "needs attention" list and recent activity.
 - **Command palette** (`Ctrl+K`): jump to any screen, run an action or search tasks from the keyboard.

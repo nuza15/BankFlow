@@ -63,8 +63,16 @@ public class TaskCard extends Widgets.RoundedPanel {
             info.add(p);
         }
         bottom.add(info, BorderLayout.WEST);
-        bottom.add(new Widgets.AvatarStack(t.getAssignees(), 22), BorderLayout.EAST);
-        bottom.setMaximumSize(new Dimension(Integer.MAX_VALUE, 30));
+        JPanel east = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        east.setOpaque(false);
+        if (!done && ctx.user().canManage(t)) {
+            Widgets.DoneButton b = new Widgets.DoneButton();
+            b.addActionListener(e -> TaskActions.markDone(ctx, this, t, day));
+            east.add(b);
+        }
+        east.add(new Widgets.AvatarStack(t.getAssignees(), 22));
+        bottom.add(east, BorderLayout.EAST);
+        bottom.setMaximumSize(new Dimension(Integer.MAX_VALUE, 32));
         box.add(bottom);
         add(box, BorderLayout.CENTER);
 

@@ -2,6 +2,7 @@ package bankflow.ui;
 
 import bankflow.AppContext;
 import bankflow.model.*;
+import bankflow.service.TaskFilter;
 import java.awt.*;
 import java.awt.event.ActionEvent;
 import java.time.LocalDate;
@@ -76,7 +77,10 @@ public class KanbanPanel extends JPanel implements Refreshable {
         headerHolder.add(buildHeader(), BorderLayout.CENTER);
         board.removeAll();
         stats.removeAll();
-        List<Task> tasks = ctx.tasks().tasksOn(day, filterBar.getFilter());
+        TaskFilter filter = filterBar.getFilter();
+        boolean hideDone = filter.isHideCompleted();
+        filter.setHideCompleted(false);
+        List<Task> tasks = ctx.tasks().tasksOn(day, filter);   // everything, so the counters below stay correct
         Status todo = ctx.db().todo();
         long inProgress = tasks.stream().filter(t -> t.getStatusOn(day, todo).equals(ctx.db().inProgress())).count();
         long completed = tasks.stream().filter(t -> t.getStatusOn(day, todo).equals(ctx.db().completed())).count();
@@ -86,6 +90,7 @@ public class KanbanPanel extends JPanel implements Refreshable {
         stats.add(stat("Completed", (int) completed, new Color(0x22A06B), "check"));
         stats.add(stat("High priority open", (int) high, UiUtil.priorityColor(Priority.HIGH), "alert"));
         for (Status s : ctx.db().getStatuses()) {
+            if (hideDone && s.equals(ctx.db().completed())) continue;   // finished tasks disappear from the board
             List<Task> inColumn = tasks.stream().filter(t -> t.getStatusOn(day, todo).equals(s)).toList();
             board.add(column(s, inColumn));
         }

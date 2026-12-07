@@ -348,6 +348,40 @@ public final class Widgets {
         return p;
     }
 
+    /** Small green "Done" button used on task cards and in My Tasks. */
+    public static class DoneButton extends JButton {
+        private boolean hover;
+        public DoneButton() {
+            super("Done");
+            setContentAreaFilled(false); setFocusPainted(false); setBorderPainted(false); setOpaque(false);
+            setFont(Theme.font(Font.BOLD, 11.5f));
+            setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            setToolTipText("Mark this task as done");
+            addMouseListener(new MouseAdapter() {
+                @Override public void mouseEntered(MouseEvent e) { hover = true; repaint(); }
+                @Override public void mouseExited(MouseEvent e) { hover = false; repaint(); }
+            });
+        }
+        @Override public Dimension getPreferredSize() {
+            return new Dimension(getFontMetrics(getFont()).stringWidth("Done") + 40, 26);
+        }
+        @Override protected void paintComponent(Graphics g) {
+            Graphics2D g2 = aa(g);
+            Color green = new Color(0x22A06B);
+            int w = getWidth(), h = getHeight();
+            g2.setColor(hover ? green : UiUtil.tint(green, 0.86));
+            g2.fillRoundRect(0, 0, w - 1, h - 1, h, h);
+            Color fg = hover ? Color.WHITE : UiUtil.pillText(green);
+            g2.setColor(fg);
+            g2.setStroke(new BasicStroke(1.8f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            g2.drawLine(11, h / 2, 14, h / 2 + 3);
+            g2.drawLine(14, h / 2 + 3, 19, h / 2 - 3);
+            g2.setFont(getFont());
+            g2.drawString("Done", 25, (h + g2.getFontMetrics().getAscent() - g2.getFontMetrics().getDescent()) / 2);
+            g2.dispose();
+        }
+    }
+
     /** Rounded square with an icon inside, tinted in the given colour. */
     public static JComponent iconBadge(String icon, Color color, int size) {
         return new JComponent() {
