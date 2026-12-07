@@ -28,6 +28,11 @@ Build from source (needs a JDK 17+): `./build.sh` (Windows: `build.bat`).
 File > Project Structure > Libraries > + > Java, then run `src/bankflow/App.java` (the working directory must be the project folder,
 which is the default, so that `bankflow.properties` is found).
 
+## Reset the data
+
+Login not working or want a clean start? Run `reset.bat` (Windows) or `./reset.sh`. It asks for confirmation, wipes the
+file or MySQL tables and recreates the demo accounts and tasks. (Same as `java -cp "bankflow.jar;lib/*" bankflow.App --reset`.)
+
 ## Demo accounts
 
 | Username | Password   | Role           |
