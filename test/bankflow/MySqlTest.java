@@ -35,7 +35,7 @@ public class MySqlTest {
         Database db2 = r2.getDatabase();
         check("second client loads the same data", db2.getTasks().size() == 9 && db2.getStatuses().size() == 3 && db2.getProjects().size() == 3);
         check("password survives the round trip", new AuthService(r2).login("admin", "admin123") != null && new AuthService(r2).login("admin", "x") == null);
-        check("roles are restored", db2.findUser("admin") instanceof Administrator && !(db2.findUser("nino") instanceof Administrator));
+        check("roles are restored", db2.findUser("admin") instanceof Administrator && !(db2.findUser("emily") instanceof Administrator));
 
         TaskController tc1 = new TaskController(r1), tc2 = new TaskController(r2);
         Administrator admin1 = (Administrator) db1.findUser("admin"), admin2 = (Administrator) db2.findUser("admin");
@@ -44,7 +44,7 @@ public class MySqlTest {
         // create a task with subtasks and a note
         TaskRequest rq = req("DB test task", Priority.LOW, today, null, db1);
         rq.setProject(db1.getProjects().get(0));
-        rq.setAssignees(new ArrayList<>(List.of((TeamMember) db1.findUser("nino"), (TeamMember) db1.findUser("luka"))));
+        rq.setAssignees(new ArrayList<>(List.of((TeamMember) db1.findUser("emily"), (TeamMember) db1.findUser("james"))));
         rq.getSubtasks().add(new Subtask(0, "first")); rq.getSubtasks().add(new Subtask(0, "second"));
         rq.getNoteTexts().add("hello \u10E5\u10D0\u10E0\u10D7\u10E3\u10DA\u10D8 note");
         Task t1 = tc1.createTask(rq, admin1);

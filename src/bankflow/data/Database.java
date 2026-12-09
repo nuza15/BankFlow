@@ -87,32 +87,32 @@ public class Database implements Serializable {
         Project pBranch = new Project(nextId(), "Branch Operations", "Day-to-day branch work");
         projects.add(pLoans); projects.add(pComp); projects.add(pBranch);
 
-        Administrator admin = new Administrator(nextId(), "Maria Kapanadze", "admin", "maria@bankflow.local", "admin123", true);
-        TeamMember nino = new TeamMember(nextId(), "Nino Beridze", "nino", "nino@bankflow.local", "nino123", true);
-        TeamMember luka = new TeamMember(nextId(), "Luka Mgeladze", "luka", "luka@bankflow.local", "luka123", true);
-        TeamMember giorgi = new TeamMember(nextId(), "Giorgi Kvaratskhelia", "giorgi", "giorgi@bankflow.local", "giorgi123", true);
-        users.add(admin); users.add(nino); users.add(luka); users.add(giorgi);
+        Administrator admin = new Administrator(nextId(), "Emma Carter", "admin", "emma@bankflow.local", "admin123", true);
+        TeamMember emily = new TeamMember(nextId(), "Emily Stone", "emily", "emily@bankflow.local", "emily123", true);
+        TeamMember james = new TeamMember(nextId(), "James Walker", "james", "james@bankflow.local", "james123", true);
+        TeamMember oliver = new TeamMember(nextId(), "Oliver Reed", "oliver", "oliver@bankflow.local", "oliver123", true);
+        users.add(admin); users.add(emily); users.add(james); users.add(oliver);
 
         add(new OneTimeTask(nextId(), admin), "Verify KYC documents", "Check passport, proof of address and source of funds for the new customer.",
-                kyc, Priority.HIGH, 90, pLoans, todo(), List.of(today), List.of(nino), List.of());
+                kyc, Priority.HIGH, 90, pLoans, todo(), List.of(today), List.of(emily), List.of());
         add(new OneTimeTask(nextId(), admin), "Review mortgage application #2041", "Full credit review before committee.",
-                loan, Priority.HIGH, 120, pLoans, inProgress(), List.of(today), List.of(nino, luka),
+                loan, Priority.HIGH, 120, pLoans, inProgress(), List.of(today), List.of(emily, james),
                 List.of("Check income documents:1", "Verify property valuation:1", "Credit score check:1", "Prepare decision memo:0"));
         add(new OneTimeTask(nextId(), admin), "Investigate card dispute #771", "Customer reports an unknown card payment abroad.",
-                fraud, Priority.MEDIUM, 60, pComp, inProgress(), List.of(today), List.of(luka), List.of("Request merchant data:1", "Contact cardholder:0", "File chargeback:0"));
+                fraud, Priority.MEDIUM, 60, pComp, inProgress(), List.of(today), List.of(james), List.of("Request merchant data:1", "Contact cardholder:0", "File chargeback:0"));
         add(new OneTimeTask(nextId(), admin), "Update customer address", "",
-                cust, Priority.LOW, 20, pBranch, todo(), List.of(today), List.of(giorgi), List.of());
+                cust, Priority.LOW, 20, pBranch, todo(), List.of(today), List.of(oliver), List.of());
         add(new OneTimeTask(nextId(), admin), "Update loan-rate disclosure", "New rates published by the treasury.",
-                comp, Priority.HIGH, 45, pComp, todo(), List.of(today.plusDays(1)), List.of(nino), List.of());
+                comp, Priority.HIGH, 45, pComp, todo(), List.of(today.plusDays(1)), List.of(emily), List.of());
         add(new OneTimeTask(nextId(), admin), "Quarterly access review", "Review system access rights of the branch team.",
-                comp, Priority.MEDIUM, 120, pComp, todo(), List.of(today.plusDays(3)), List.of(luka), List.of());
+                comp, Priority.MEDIUM, 120, pComp, todo(), List.of(today.plusDays(3)), List.of(james), List.of());
         add(new OneTimeTask(nextId(), admin), "Close dormant accounts batch", "",
-                cust, Priority.LOW, 60, pBranch, todo(), List.of(today.plusDays(5)), List.of(giorgi), List.of());
+                cust, Priority.LOW, 60, pBranch, todo(), List.of(today.plusDays(5)), List.of(oliver), List.of());
         add(new RecurringTask(nextId(), admin, new RecurrenceRule(Frequency.DAILY, 1)), "Reconcile ATM cash - Branch 4", "Count and reconcile the ATM cassette.",
-                rec, Priority.MEDIUM, 45, pBranch, todo(), List.of(today.minusDays(3)), List.of(giorgi), List.of());
+                rec, Priority.MEDIUM, 45, pBranch, todo(), List.of(today.minusDays(3)), List.of(oliver), List.of());
         add(new RecurringTask(nextId(), admin, new RecurrenceRule(Frequency.WEEKLY, 1)), "Prepare weekly AML report", "Compile suspicious activity indicators for compliance.",
-                comp, Priority.LOW, 60, pComp, todo(), List.of(today), List.of(luka), List.of());
-        seedHistory(today, admin, List.of(nino, luka, giorgi), List.of(kyc, loan, fraud, comp, cust, rec), List.of(pLoans, pComp, pBranch));
+                comp, Priority.LOW, 60, pComp, todo(), List.of(today), List.of(james), List.of());
+        seedHistory(today, admin, List.of(emily, james, oliver), List.of(kyc, loan, fraud, comp, cust, rec), List.of(pLoans, pComp, pBranch));
         lastProcessedDay = today.minusDays(1);
     }
 

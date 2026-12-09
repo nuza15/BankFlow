@@ -38,9 +38,9 @@ file or MySQL tables and recreates the demo accounts and tasks. (Same as `java -
 | Username | Password   | Role           |
 |----------|------------|----------------|
 | admin    | admin123   | Administrator  |
-| nino     | nino123    | Team Member    |
-| luka     | luka123    | Team Member    |
-| giorgi   | giorgi123  | Team Member    |
+| emily     | emily123    | Team Member    |
+| james     | james123    | Team Member    |
+| oliver   | oliver123  | Team Member    |
 
 "Request account..." on the login screen creates an inactive account; the administrator approves it in **Team**.
 

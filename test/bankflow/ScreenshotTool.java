@@ -92,7 +92,7 @@ public class ScreenshotTool {
         root.setBackground(Theme.BG);
         root.add(sb, BorderLayout.WEST);
         root.add(main, BorderLayout.CENTER);
-        JLabel st = new JLabel("  Maria Kapanadze (Administrator)   |   Tasks: " + ctx.db().getTasks().size());
+        JLabel st = new JLabel("  Emma Carter (Administrator)   |   Tasks: " + ctx.db().getTasks().size());
         st.setForeground(Theme.MUTED); st.setBorder(BorderFactory.createEmptyBorder(7, 8, 7, 8)); st.setOpaque(true); st.setBackground(Theme.CARD);
         root.add(st, BorderLayout.SOUTH);
         return root;
@@ -104,7 +104,7 @@ public class ScreenshotTool {
         shot(window(ctx, "Sprint", fb -> new SprintPanel(ctx), false), 1320, 860, "sprint" + suffix);
         shot(window(ctx, "Insights", fb -> new InsightsPanel(ctx), false), 1320, 860, "insights" + suffix);
         TeamMember keep = ctx.user();
-        ctx.setUser((TeamMember) ctx.db().findUser("nino"));
+        ctx.setUser((TeamMember) ctx.db().findUser("emily"));
         shot(window(ctx, "My Tasks", fb -> new MyTasksPanel(ctx), false), 1320, 700, "mytasks" + suffix);
         ctx.setUser(keep);
         shot(window(ctx, "Backlog", fb -> new BacklogPanel(ctx, fb), true), 1320, 700, "backlog" + suffix);

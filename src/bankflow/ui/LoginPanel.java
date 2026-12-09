@@ -182,7 +182,7 @@ public class LoginPanel extends JPanel {
         links.add(register); links.add(quit);
         p.add(links);
         p.add(Box.createVerticalGlue());
-        JLabel demo = new JLabel("<html>Demo accounts: <b>admin</b> / admin123 &nbsp;&middot;&nbsp; <b>nino</b> / nino123</html>");
+        JLabel demo = new JLabel("<html>Demo accounts: <b>admin</b> / admin123 &nbsp;&middot;&nbsp; <b>emily</b> / emily123</html>");
         demo.setFont(Theme.font(Font.PLAIN, 11.5f));
         demo.setForeground(Theme.FAINT);
         demo.setAlignmentX(Component.LEFT_ALIGNMENT);

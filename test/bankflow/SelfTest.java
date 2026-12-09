@@ -30,8 +30,8 @@ public class SelfTest {
         TaskController tc = new TaskController(repo);
         SchedulerService sched = new SchedulerService(repo, tc);
         Administrator admin = (Administrator) db.findUser("admin");
-        TeamMember nino = (TeamMember) db.findUser("nino");
-        TeamMember luka = (TeamMember) db.findUser("luka");
+        TeamMember emily = (TeamMember) db.findUser("emily");
+        TeamMember james = (TeamMember) db.findUser("james");
         LocalDate today = LocalDate.now();
 
         // --- priority escalation
@@ -83,9 +83,9 @@ public class SelfTest {
         check("catch-up is idempotent", sched.catchUp(today) == 0 && old.occursOn(today));
 
         // --- permissions
-        Task lukas = tc.createTask(req("lukas", Priority.LOW, today, null, db), luka);
+        Task lukas = tc.createTask(req("lukas", Priority.LOW, today, null, db), james);
         boolean denied = false;
-        try { tc.changeStatus(lukas, today, db.completed(), nino); } catch (SecurityException e) { denied = true; }
+        try { tc.changeStatus(lukas, today, db.completed(), emily); } catch (SecurityException e) { denied = true; }
         check("member cannot change someone else's task", denied);
         tc.changeStatus(lukas, today, db.inProgress(), admin);
         check("administrator can manage every task", lukas.getStatus().equals(db.inProgress()));
@@ -100,8 +100,8 @@ public class SelfTest {
         TaskFilter f = new TaskFilter();
         f.setPriority(Priority.HIGH);
         check("priority filter", tc.search(f).stream().allMatch(t -> t.getPriority() == Priority.HIGH));
-        f = new TaskFilter(); f.setKeyword("kyc"); f.setCurrentUser(nino); f.setOnlyMine(true);
-        check("keyword + my tasks filter", tc.search(f).stream().allMatch(t -> t.getAssignees().contains(nino)) && !tc.search(f).isEmpty());
+        f = new TaskFilter(); f.setKeyword("kyc"); f.setCurrentUser(emily); f.setOnlyMine(true);
+        check("keyword + my tasks filter", tc.search(f).stream().allMatch(t -> t.getAssignees().contains(emily)) && !tc.search(f).isEmpty());
 
         // --- "Done" hides a finished task; the filter can bring it back
         Task kyc = tc.search(new TaskFilter()).stream().filter(t -> t.getTitle().startsWith("Verify KYC")).findFirst().orElseThrow();
@@ -109,14 +109,14 @@ public class SelfTest {
         TaskFilter hide = new TaskFilter(); hide.setHideCompleted(true);
         check("task is listed before it is done", tc.tasksOn(kycDay, hide).contains(kyc));
         boolean blocked = false;
-        try { tc.markDone(kyc, kycDay, luka); } catch (SecurityException ex) { blocked = true; }
+        try { tc.markDone(kyc, kycDay, james); } catch (SecurityException ex) { blocked = true; }
         check("a member cannot finish someone else's task", blocked);
-        tc.markDone(kyc, kycDay, nino);
+        tc.markDone(kyc, kycDay, emily);
         check("done task has status Completed", kyc.getStatusOn(kycDay, db.todo()).equals(db.completed()));
         check("done task disappears from the board and backlog", !tc.tasksOn(kycDay, hide).contains(kyc) && !tc.search(hide).contains(kyc));
         check("done task is still there when completed are shown", tc.tasksOn(kycDay, new TaskFilter()).contains(kyc) && tc.search(new TaskFilter()).contains(kyc));
-        TaskFilter onlyNino = new TaskFilter(); onlyNino.setOnlyMine(true); onlyNino.setCurrentUser(nino);
-        check("my tasks only contains tasks assigned to me", tc.search(onlyNino).stream().allMatch(t -> t.getAssignees().contains(nino)));
+        TaskFilter onlyEmily = new TaskFilter(); onlyEmily.setOnlyMine(true); onlyEmily.setCurrentUser(emily);
+        check("my tasks only contains tasks assigned to me", tc.search(onlyEmily).stream().allMatch(t -> t.getAssignees().contains(emily)));
 
         // --- Agile: sprints, burndown, velocity
         Sprint sp = Sprint.of(today);

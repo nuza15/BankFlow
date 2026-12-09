@@ -52,7 +52,7 @@ public class App {
             }
             Path file = System.getProperty("bankflow.data") != null ? Paths.get(System.getProperty("bankflow.data")) : FileTaskRepository.defaultFile();
             java.nio.file.Files.deleteIfExists(file);
-            JOptionPane.showMessageDialog(null, "Data reset. Demo accounts: admin / admin123, nino / nino123", "BankFlow", JOptionPane.INFORMATION_MESSAGE);
+            JOptionPane.showMessageDialog(null, "Data reset. Demo accounts: admin / admin123, emily / emily123", "BankFlow", JOptionPane.INFORMATION_MESSAGE);
         } catch (Exception ex) {
             JOptionPane.showMessageDialog(null, "Reset failed: " + ex.getMessage(), "BankFlow", JOptionPane.ERROR_MESSAGE);
         }
