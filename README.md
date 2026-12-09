@@ -112,6 +112,18 @@ Business rules without a database:
 54 console checks of the business rules (escalation, recurring occurrences, catch-up, permissions, filters, login, persistence, Done / My Tasks,
 sprints and burndown, undo / redo, event bus, generic analytics, exports).
 
+## REST API (web and mobile apps)
+
+    ./build.sh && ./api.sh 8080        (Windows: build.bat, then api.bat)
+
+`bankflow.api.ApiServer` exposes the same services as JSON over HTTP, so the web and mobile apps share the **same MySQL database and the same rules** as the
+desktop app (login with a bearer token, tasks, Done, reschedule, notes, history, sprint data, administration). Only the JDK is used.
+All endpoints, JSON shapes and examples are in [docs/API.md](docs/API.md).
+
+    java -cp out bankflow.ApiTest
+
+35 checks start the API on a free port with a temporary data file and call it with `java.net.http.HttpClient`.
+
 ## Progress
 | Week | Content | Status |
 |------|---------|--------|
@@ -120,4 +132,5 @@ sprints and burndown, undo / redo, event bus, generic analytics, exports).
 | 7 | **MySQL** database (`MySqlTaskRepository`, schema), `bankflow.properties`, build/run scripts, reset option | done |
 | 8 | Self-tests (54 checks of the business rules) | done |
 | 9 | **Done** button and **My Tasks**, dashboard, command palette, light/dark theme, **Sprint** (burndown, velocity) and **Insights** pages, undo/redo, report export | done |
+| extra | **REST API** for the web and mobile apps (`bankflow.api`, `docs/API.md`, 35 checks) | done |
 | 10 | Documentation: subject criteria, Agile document (backlog, user stories, retrospective), diagrams, final report and presentation | to do |
