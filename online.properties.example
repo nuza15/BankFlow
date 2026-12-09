@@ -1,0 +1,16 @@
+# Settings for the SHARED ONLINE database. Copy this file to  online.properties  and fill it in.
+# online.properties is ignored by git, so the password never goes to GitHub.
+storage=mysql
+
+# Copy these values from the page of your hosted MySQL database (Clever Cloud, Aiven, ...)
+db.host=YOUR-DATABASE-HOST
+db.port=3306
+db.name=YOUR-DATABASE-NAME
+db.user=YOUR-USER
+db.password=YOUR-PASSWORD
+
+# Hosted databases usually require an encrypted connection
+db.ssl=true
+
+# If the provider gives you a complete JDBC address, you can use it instead of host/port/name:
+# db.url=jdbc:mysql://HOST:3306/NAME?sslMode=REQUIRED&serverTimezone=UTC

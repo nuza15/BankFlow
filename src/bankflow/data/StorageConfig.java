@@ -11,6 +11,7 @@ import java.util.Properties;
 public class StorageConfig {
     public final boolean mysql;
     public final String host, name, user, password, url;
+    public final boolean ssl;
     public final int port;
 
     private StorageConfig(Properties p) {
@@ -20,6 +21,7 @@ public class StorageConfig {
         this.name = p.getProperty("db.name", "bankflow").trim();
         this.user = p.getProperty("db.user", "root").trim();
         this.password = p.getProperty("db.password", "");
+        this.ssl = "true".equalsIgnoreCase(p.getProperty("db.ssl", "false").trim());
         String u = p.getProperty("db.url", "").trim();
         this.url = u.isEmpty() ? null : u;
     }
